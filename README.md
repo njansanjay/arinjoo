@@ -1,7 +1,9 @@
 ﻿# Arike
 
-A mobile-first Malayalam story-feed preview packaged for Android. The included stories are illustrative, not live news. Reactions, comments and saved stories are stored on the device. Images and fonts require internet access.
+Android review preview of a multilingual story feed. English is the default; Malayalam, Tamil, Kannada, Telugu and Hindi are available in Settings. Follow topics to filter Home, browse the sample feed in Reels, save stories, comment, share, adjust text size and select a theme. Data is stored locally on the device.
 
-## Android build
+The three included stories are illustrative features, not live news. Topic choices without sample stories show an empty state. Full-story screens contain only the available sample text, not full publisher articles. Images require internet access. Sharing links to the relevant source page.
 
-Open the `android` directory in Android Studio and build the debug APK, or run Gradle `assembleDebug` with Android SDK 36 and JDK 17 or later. The debug APK is intended for review and is not a production-signed release. Install it on an Android phone that permits installations from your chosen source.
+## Build
+
+Open `android` in Android Studio, or run Gradle `assembleDebug` with Android SDK 36 and JDK 17 or later. The APK is debug-signed for review, not production distribution.
