@@ -1,9 +1,7 @@
-﻿# Arike
+﻿# Arike Android
 
-Android review preview of a multilingual story feed. English is the default; Malayalam, Tamil, Kannada, Telugu and Hindi are available in Settings. Follow topics to filter Home, browse the sample feed in Reels, save stories, comment, share, adjust text size and select a theme. Data is stored locally on the device.
+A news reader with a scrolling Home timeline, full-screen Reels, saved stories and settings. The Android app requests current headlines via Google News RSS. Home searches Kerala and selected topics; Reels searches world news. Language settings select the Google News edition and app interface; availability and language of individual publisher stories may vary.
 
-The three included stories are illustrative features, not live news. Topic choices without sample stories show an empty state. Full-story screens contain only the available sample text, not full publisher articles. Images require internet access. Sharing links to the relevant source page.
+The RSS feed does not reliably supply article text or images. Cards therefore show headlines without fabricated images, and the in-app story screen links to the publisher for the full article. No server, user accounts, shared comments, cross-device sync, moderation, or live-image pipeline is included. Likes, comments, and saved story metadata are local to the device. The APK is a debug-signed review build, not a production-signed release.
 
-## Build
-
-Open `android` in Android Studio, or run Gradle `assembleDebug` with Android SDK 36 and JDK 17 or later. The APK is debug-signed for review, not production distribution.
+Build with Gradle `assembleDebug`, Android SDK 36, and JDK 17 or later.
