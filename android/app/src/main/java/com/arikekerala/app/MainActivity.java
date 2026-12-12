@@ -55,13 +55,25 @@ public class MainActivity extends Activity {
     String lang=language.equals("en")?"en-IN":language;
     String suffix="&hl="+lang+"&gl=IN&ceid=IN:"+language;
     try {
-     if(topics.startsWith("source:"))endpoints.add("https://news.google.com/rss/search?q="+URLEncoder.encode("site:"+topics.substring(7)+dateFilter,"UTF-8")+suffix);
+     if(topics.startsWith("source:")){
+      if(language.equals("en"))switch(topics.substring(7)){
+       case "bbc.com": endpoints.add("https://feeds.bbci.co.uk/news/rss.xml"); break;
+       case "theguardian.com": endpoints.add("https://www.theguardian.com/world/rss"); break;
+       case "ndtv.com": endpoints.add("https://feeds.feedburner.com/ndtvnews-top-stories"); break;
+       case "thehindu.com": endpoints.add("https://www.thehindu.com/news/feeder/default.rss"); break;
+       case "mathrubhumi.com": endpoints.add("https://english.mathrubhumi.com/rss/news"); break;
+       case "onmanorama.com": endpoints.add("https://www.onmanorama.com/news/kerala.feeds.rss.xml"); break;
+       case "indianexpress.com": endpoints.add("https://indianexpress.com/section/india/feed/"); break;
+       case "nytimes.com": endpoints.add("https://rss.nytimes.com/services/xml/rss/nyt/World.xml"); break;
+      }
+      endpoints.add("https://news.google.com/rss/search?q="+URLEncoder.encode("site:"+topics.substring(7)+dateFilter,"UTF-8")+suffix);
+     }
      else {
       endpoints.add("https://news.google.com/rss/search?q="+URLEncoder.encode("("+baseQuery+")"+dateFilter,"UTF-8")+suffix);
       org.json.JSONArray catalog=sourceCatalog();
       for(int offset=0;offset<catalog.length();offset+=10){StringBuilder sites=new StringBuilder();for(int i=offset;i<Math.min(offset+10,catalog.length());i++){if(sites.length()>0)sites.append(" OR ");sites.append("site:").append(catalog.getJSONObject(i).getString("domain"));}endpoints.add("https://news.google.com/rss/search?q="+URLEncoder.encode("("+baseQuery+") ("+sites+")"+dateFilter,"UTF-8")+suffix);}
       String today=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(new java.util.Date());
-      if(language.equals("en")&&(topics.isEmpty()||topics.equals("world"))&&before.compareTo(today)>0){if(topics.equals("world")){endpoints.add("https://feeds.bbci.co.uk/news/world/rss.xml");endpoints.add("https://www.theguardian.com/world/rss");}else{endpoints.add("https://www.thehindu.com/news/national/kerala/feeder/default.rss");endpoints.add("https://feeds.feedburner.com/ndtvnews-top-stories");}}
+      if(language.equals("en")&&(topics.isEmpty()||topics.equals("world"))&&before.compareTo(today)>0){if(topics.equals("world")){endpoints.add("https://rss.nytimes.com/services/xml/rss/nyt/World.xml");endpoints.add("https://feeds.bbci.co.uk/news/world/rss.xml");endpoints.add("https://www.theguardian.com/world/rss");}else{endpoints.add("https://www.onmanorama.com/news/kerala.feeds.rss.xml");endpoints.add("https://english.mathrubhumi.com/rss/news");endpoints.add("https://www.thehindu.com/news/national/kerala/feeder/default.rss");endpoints.add("https://feeds.feedburner.com/ndtvnews-top-stories");}}
      }
     }catch(Exception ignored){}
     java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(4);
@@ -106,7 +118,7 @@ public class MainActivity extends Activity {
    }).start();
   }
  }
- @Override public void onCreate(Bundle state) { super.onCreate(state); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; }}); android.widget.FrameLayout root=new android.widget.FrameLayout(this);root.setBackgroundColor(Color.WHITE);root.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);applyInsets(root); web.loadUrl("file:///android_asset/index.html"); }
+ @Override public void onCreate(Bundle state) { super.onCreate(state); org.json.JSONArray publishers=sourceCatalog();for(int i=0;i<publishers.length();i++){JSONObject publisher=publishers.optJSONObject(i);if(publisher!=null)articleImages.addPublisher(publisher.optString("domain"));}articleImages.addPublisher("bbc.co.uk"); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; }}); android.widget.FrameLayout root=new android.widget.FrameLayout(this);root.setBackgroundColor(Color.WHITE);root.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);applyInsets(root); web.loadUrl("file:///android_asset/index.html"); }
  static void applyInsets(android.view.View view) { if (Build.VERSION.SDK_INT >= 35) { view.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime()); v.setPadding(bars.left,bars.top,bars.right,bars.bottom); return insets; }); view.requestApplyInsets(); } }
  @Override public void onDestroy(){articleImages.close();web.destroy();super.onDestroy();}
  @Override public void onBackPressed() { web.evaluateJavascript("window.handleBack ? window.handleBack() : false", result -> {if("false".equals(result))finish();}); }
