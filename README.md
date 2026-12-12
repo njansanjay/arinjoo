@@ -1,7 +1,11 @@
-﻿# Arike Android
+﻿# arinjoo Android
 
-A news reader with a scrolling Home timeline, followed-source circles, full-screen Reels, saved stories and settings. The Android app requests current headlines via Google News RSS. Home searches Kerala and selected topics; Reels searches world news. Follow a publisher on a Home post, then tap its circle to filter the currently loaded stories. Pull down at the top of Home to refresh. Language settings select the Google News edition and app interface; individual story languages vary by publisher.
+A mobile news reader with a scrolling Home timeline, followed-source circles, full-screen Reels, saved stories and reading preferences. Default English Kerala stories come from The Hindu RSS; English world stories from BBC RSS. Other language/topic queries use Google News RSS. Availability and story language vary by publisher.
 
-Read More opens the publisher page in a separate in-app reader with source attribution. Publisher availability, paywalls, embedded-browser restrictions and article layouts are outside the app's control. No server, user accounts, shared comments, cross-device sync, moderation, or live-image pipeline is included. Likes, comments, followed sources and saved story metadata are local to the device. The APK is a debug-signed review build, not a production-signed release.
+RSS article photographs and summaries appear where supplied. Every card has an image area; missing or failed photographs use a bundled, clearly branded news graphic. No unrelated stock images are presented as article photographs.
 
-Build with Gradle `assembleDebug`, Android SDK 36, and JDK 17 or later.
+Read More opens the publisher in an isolated in-app reader with source attribution. Publisher paywalls and embedded-browser restrictions still apply. Likes, comments, followed sources and saved metadata remain local. There is no account service, cross-device sync or shared-comment moderation. The GitHub APK is debug-signed for review; this is not a production-signed store release.
+
+## Build
+
+Use Android Studio or Gradle `assembleDebug` with Android SDK 36 and JDK 17 or later. Keep the existing application ID to install updates over previous previews.

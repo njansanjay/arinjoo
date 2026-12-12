@@ -23,7 +23,7 @@ public class ReaderActivity extends Activity {
   String url=getIntent().getStringExtra("url"), name=getIntent().getStringExtra("source");
   if(url==null || !url.startsWith("https://")){finish();return;}
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(Color.WHITE);MainActivity.applyInsets(root);
-  Button back=new Button(this);back.setText("‹   Back to Arike");back.setAllCaps(false);back.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);back.setOnClickListener(v->finish());root.addView(back,new LinearLayout.LayoutParams(-1,-2));
+  Button back=new Button(this);back.setText("‹   Back to arinjoo");back.setAllCaps(false);back.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);back.setOnClickListener(v->finish());root.addView(back,new LinearLayout.LayoutParams(-1,-2));
   reader=new WebView(this);reader.getSettings().setJavaScriptEnabled(true);reader.getSettings().setDomStorageEnabled(true);reader.getSettings().setAllowFileAccess(false);reader.getSettings().setAllowContentAccess(false);reader.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){Uri u=request.getUrl();String scheme=u.getScheme();if("https".equals(scheme))return false;return true;}
    @Override public void onPageFinished(WebView view,String pageUrl){Uri uri=Uri.parse(pageUrl);source.setText("Source: "+(uri.getHost()!=null?uri.getHost():"Publisher"));}

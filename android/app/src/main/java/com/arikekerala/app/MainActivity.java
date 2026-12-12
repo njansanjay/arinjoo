@@ -38,7 +38,9 @@ public class MainActivity extends Activity {
     try {
      String lang = language.equals("en") ? "en-IN" : language;
      String endpoint="https://news.google.com/rss/search?q="+URLEncoder.encode(query.toString(), "UTF-8")+"&hl="+lang+"&gl=IN&ceid=IN:"+language;
-     connection=(HttpURLConnection)new URL(endpoint).openConnection(); connection.setConnectTimeout(12000); connection.setReadTimeout(12000); connection.setRequestProperty("User-Agent","Arike Android/1.2");
+     if (language.equals("en") && topics.equals("world")) endpoint="https://feeds.bbci.co.uk/news/world/rss.xml";
+     else if (language.equals("en") && topics.isEmpty()) endpoint="https://www.thehindu.com/news/national/kerala/feeder/default.rss";
+     connection=(HttpURLConnection)new URL(endpoint).openConnection(); connection.setConnectTimeout(12000); connection.setReadTimeout(12000); connection.setRequestProperty("User-Agent","arinjoo Android/1.4");
      if(connection.getResponseCode()!=200) throw new Exception("News source unavailable");
      ByteArrayOutputStream output=new ByteArrayOutputStream(); byte[] buffer=new byte[8192]; int n; try(InputStream input=connection.getInputStream()){while((n=input.read(buffer))!=-1){output.write(buffer,0,n);if(output.size()>1500000)throw new Exception("Feed too large");}}
      String xml=new String(output.toByteArray(),"UTF-8");
@@ -48,7 +50,7 @@ public class MainActivity extends Activity {
    }).start();
   }
  }
- @Override public void onCreate(Bundle state) { super.onCreate(state); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; }}); setContentView(web); applyInsets(web); web.loadUrl("file:///android_asset/index.html"); }
+ @Override public void onCreate(Bundle state) { super.onCreate(state); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; }}); android.widget.FrameLayout root=new android.widget.FrameLayout(this); root.setBackgroundColor(Color.WHITE); root.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1)); setContentView(root); applyInsets(root); web.loadUrl("file:///android_asset/index.html"); }
  static void applyInsets(android.view.View view) { if (Build.VERSION.SDK_INT >= 35) { view.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); v.setPadding(bars.left,bars.top,bars.right,bars.bottom); return insets; }); view.requestApplyInsets(); } }
  @Override public void onBackPressed() { web.evaluateJavascript("window.handleBack ? window.handleBack() : false", result -> {if("false".equals(result))finish();}); }
 }
