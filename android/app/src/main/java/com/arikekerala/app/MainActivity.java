@@ -22,10 +22,12 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
  private WebView web;
+ private org.json.JSONArray sourceCatalog(){try(InputStream input=getAssets().open("sources.json")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buffer=new byte[4096];int n;while((n=input.read(buffer))!=-1)out.write(buffer,0,n);return new org.json.JSONArray(out.toString("UTF-8"));}catch(Exception e){return new org.json.JSONArray();}}
  private final ArticleImages articleImages=new ArticleImages();
  private final Set<String> allowedLanguages = new HashSet<>(Arrays.asList("en","ml","ta","kn","te","hi"));
  private final Set<String> allowedTopics = new HashSet<>(Arrays.asList("nature","culture","food","crime","finance","world"));
  public class Bridge {
+  @JavascriptInterface public String getSourceCatalog(){return sourceCatalog().toString();}
   @JavascriptInterface public void requestImage(String address){articleImages.request(address,image->runOnUiThread(()->web.evaluateJavascript("window.receiveArticleImage("+JSONObject.quote(address)+","+JSONObject.quote(image)+")",null)));}
   @JavascriptInterface public void share(String text) { Intent intent = new Intent(Intent.ACTION_SEND); intent.setType("text/plain"); intent.putExtra(Intent.EXTRA_TEXT, text); startActivity(Intent.createChooser(intent, "Share story")); }
   @JavascriptInterface public String getShareTargets() {
@@ -42,39 +44,44 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void fetchNews(String language, String topics, String before, String after, String requestId) {
    if (!allowedLanguages.contains(language) || !requestId.matches("[0-9]+") || !before.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") || !after.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) return;
    StringBuilder query = new StringBuilder();
-   if ("world".equals(topics)) query.append("world news");
+   if(topics.startsWith("source:") && topics.substring(7).matches("[a-zA-Z0-9.-]{3,100}")) query.append("site:").append(topics.substring(7));
+   else if ("world".equals(topics)) query.append("world news");
    else if (topics.isEmpty()) query.append("Kerala news");
    else { for (String topic : topics.split(",")) { if (!allowedTopics.contains(topic)) return; if (query.length()>0) query.append(" OR "); query.append("Kerala ").append(topic); } }
-   final String search="("+query+") before:"+before+" after:"+after;
+   final String baseQuery=query.toString();
    new Thread(() -> {
-    org.json.JSONArray results=new org.json.JSONArray();
+    org.json.JSONArray results=new org.json.JSONArray();java.util.List<String> endpoints=new java.util.ArrayList<>();
+    String dateFilter=" before:"+before+" after:"+after;
+    String lang=language.equals("en")?"en-IN":language;
+    String suffix="&hl="+lang+"&gl=IN&ceid=IN:"+language;
     try {
-     String lang=language.equals("en")?"en-IN":language;
-     String endpoint="https://news.google.com/rss/search?q="+URLEncoder.encode(search,"UTF-8")+"&hl="+lang+"&gl=IN&ceid=IN:"+language;
-     results.put(downloadFeed(endpoint));
-    } catch(Exception ignored) {}
-    // Supplement the latest English window with publisher feeds carrying article images.
-    String today=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(new java.util.Date());
-    if(language.equals("en") && (topics.isEmpty() || topics.equals("world")) && before.compareTo(today)>0) {
-     String[] feeds=topics.equals("world")?new String[]{"https://feeds.bbci.co.uk/news/world/rss.xml","https://www.theguardian.com/world/rss"}:new String[]{"https://www.thehindu.com/news/national/kerala/feeder/default.rss","https://feeds.feedburner.com/ndtvnews-top-stories"};
-     java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(2);
-     java.util.List<java.util.concurrent.Future<String>> futures=new java.util.ArrayList<>();
-     for(String endpoint:feeds)futures.add(pool.submit(()->downloadFeed(endpoint)));
-     for(java.util.concurrent.Future<String> future:futures){try{results.put(future.get(15,java.util.concurrent.TimeUnit.SECONDS));}catch(Exception ignored){future.cancel(true);}}
-     pool.shutdownNow();
-    }
+     if(topics.startsWith("source:"))endpoints.add("https://news.google.com/rss/search?q="+URLEncoder.encode("site:"+topics.substring(7)+dateFilter,"UTF-8")+suffix);
+     else {
+      endpoints.add("https://news.google.com/rss/search?q="+URLEncoder.encode("("+baseQuery+")"+dateFilter,"UTF-8")+suffix);
+      org.json.JSONArray catalog=sourceCatalog();
+      for(int offset=0;offset<catalog.length();offset+=10){StringBuilder sites=new StringBuilder();for(int i=offset;i<Math.min(offset+10,catalog.length());i++){if(sites.length()>0)sites.append(" OR ");sites.append("site:").append(catalog.getJSONObject(i).getString("domain"));}endpoints.add("https://news.google.com/rss/search?q="+URLEncoder.encode("("+baseQuery+") ("+sites+")"+dateFilter,"UTF-8")+suffix);}
+      String today=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(new java.util.Date());
+      if(language.equals("en")&&(topics.isEmpty()||topics.equals("world"))&&before.compareTo(today)>0){if(topics.equals("world")){endpoints.add("https://feeds.bbci.co.uk/news/world/rss.xml");endpoints.add("https://www.theguardian.com/world/rss");}else{endpoints.add("https://www.thehindu.com/news/national/kerala/feeder/default.rss");endpoints.add("https://feeds.feedburner.com/ndtvnews-top-stories");}}
+     }
+    }catch(Exception ignored){}
+    java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(4);
+    java.util.List<java.util.concurrent.Future<String>> futures=new java.util.ArrayList<>();
+    for(String endpoint:endpoints)futures.add(pool.submit(()->downloadFeed(endpoint)));
+    long deadline=System.currentTimeMillis()+26000;
+    for(java.util.concurrent.Future<String> future:futures){try{String xml=future.get(Math.max(1,deadline-System.currentTimeMillis()),java.util.concurrent.TimeUnit.MILLISECONDS);results.put(Boolean.TRUE);String chunk="window.receiveNewsChunk("+requestId+","+JSONObject.quote(xml)+")";runOnUiThread(()->web.evaluateJavascript(chunk,null));}catch(Exception ignored){future.cancel(true);}}
+    pool.shutdownNow();
     String error=results.length()==0?JSONObject.quote("Unable to load news. Check your connection and try again."):"null";
-    String js="window.receiveNewsBatch("+requestId+","+results.toString()+","+error+")";
+    String js="window.receiveNewsBatch("+requestId+",[],"+error+")";
     runOnUiThread(() -> web.evaluateJavascript(js,null));
    }).start();
   }
   private String downloadFeed(String endpoint) throws Exception {
    HttpURLConnection connection=(HttpURLConnection)new URL(endpoint).openConnection();
    try {
-    connection.setConnectTimeout(12000);connection.setReadTimeout(12000);connection.setRequestProperty("User-Agent","arinjoo Android/1.6");
+    connection.setConnectTimeout(12000);connection.setReadTimeout(12000);connection.setRequestProperty("User-Agent","arinjoo Android/1.7");
     if(connection.getResponseCode()!=200)throw new Exception("News source unavailable");
     ByteArrayOutputStream output=new ByteArrayOutputStream();byte[] buffer=new byte[8192];int n;
-    try(InputStream input=connection.getInputStream()){while((n=input.read(buffer))!=-1){output.write(buffer,0,n);if(output.size()>1500000)throw new Exception("Feed too large");}}
+    try(InputStream input=connection.getInputStream()){while((n=input.read(buffer))!=-1){output.write(buffer,0,n);if(output.size()>700000)throw new Exception("Feed too large");}}
     return new String(output.toByteArray(),"UTF-8");
    } finally {connection.disconnect();}
   }

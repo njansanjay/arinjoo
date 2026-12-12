@@ -23,3 +23,17 @@ Use Android Studio or Gradle `assembleDebug` with Android SDK 36 and JDK 17 or l
 The reader has an icon-only back control. Reels touch gestures, wheel bursts and keyboard navigation step one story at a time. Comments are a dismissible bottom sheet with local names, replies, likes and emoji shortcuts. The share sheet lists installed text-sharing apps (up to 12 shortcuts), Copy Link, and the Android system chooser under More Apps.
 
 Image selection prefers the largest RSS media variant, with 1280px BBC URLs where supported and original-URL retry. Current English feeds also include The Guardian (world) and NDTV (India). Matching headlines prefer the publisher record carrying an image. Missing/low-resolution images for supported direct publisher URLs can be enriched using Open Graph metadata, without executing publisher scripts. Google News links that do not expose an image still use the labelled fallback. Source restrictions can prevent metadata or images from loading.
+
+## v1.7 publishers and channel stories
+
+The publisher catalogue contains 60 searchable sources (56 beyond the original BBC, Guardian, NDTV and The Hindu pool). News requests search the catalogue in grouped Google News RSS queries with bounded parallelism; the source list is not a guarantee that every publisher has an indexed article in each time range. Transport is chunked to keep individual WebView messages small.
+
+Home and Reels render 24 stories per batch and choose the least recently shown eligible publisher. Three intervening posts separate repeated sources when the available pool permits. Freshness is prioritized within a publisher, while source spacing can change strict global timestamp order. If fewer publishers remain, spacing is relaxed rather than hiding all remaining stories.
+
+The Sources circle opens a searchable directory. Following a publisher adds its circle; tapping that circle opens a separate top-stories viewer with next/previous tap controls and source-specific live search, rather than filtering Home.
+
+Reel motion uses a 140 ms transition with one post per gesture. Headlines and comment rows use smaller, overflow-safe labels. Reel cards and missing-photo graphics no longer contain the app wordmark. The Android launcher uses the supplied megaphone image.
+
+## Maintainer
+
+[njansanjay](https://github.com/njansanjay) is the repository contributor and commit author.
