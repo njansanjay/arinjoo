@@ -17,3 +17,9 @@ Likes, comments, follows and saved stories remain local. No account service, cro
 ## Build
 
 Use Android Studio or Gradle `assembleDebug` with Android SDK 36 and JDK 17 or later. Keep the application ID to install updates over previous previews.
+
+## v1.6 interaction and image improvements
+
+The reader has an icon-only back control. Reels touch gestures, wheel bursts and keyboard navigation step one story at a time. Comments are a dismissible bottom sheet with local names, replies, likes and emoji shortcuts. The share sheet lists installed text-sharing apps (up to 12 shortcuts), Copy Link, and the Android system chooser under More Apps.
+
+Image selection prefers the largest RSS media variant, with 1280px BBC URLs where supported and original-URL retry. Current English feeds also include The Guardian (world) and NDTV (India). Matching headlines prefer the publisher record carrying an image. Missing/low-resolution images for supported direct publisher URLs can be enriched using Open Graph metadata, without executing publisher scripts. Google News links that do not expose an image still use the labelled fallback. Source restrictions can prevent metadata or images from loading.

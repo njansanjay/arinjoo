@@ -22,10 +22,22 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
  private WebView web;
+ private final ArticleImages articleImages=new ArticleImages();
  private final Set<String> allowedLanguages = new HashSet<>(Arrays.asList("en","ml","ta","kn","te","hi"));
  private final Set<String> allowedTopics = new HashSet<>(Arrays.asList("nature","culture","food","crime","finance","world"));
  public class Bridge {
+  @JavascriptInterface public void requestImage(String address){articleImages.request(address,image->runOnUiThread(()->web.evaluateJavascript("window.receiveArticleImage("+JSONObject.quote(address)+","+JSONObject.quote(image)+")",null)));}
   @JavascriptInterface public void share(String text) { Intent intent = new Intent(Intent.ACTION_SEND); intent.setType("text/plain"); intent.putExtra(Intent.EXTRA_TEXT, text); startActivity(Intent.createChooser(intent, "Share story")); }
+  @JavascriptInterface public String getShareTargets() {
+   org.json.JSONArray apps=new org.json.JSONArray();java.util.Set<String> seen=new java.util.HashSet<>();
+   Intent intent=new Intent(Intent.ACTION_SEND);intent.setType("text/plain");
+   for(android.content.pm.ResolveInfo info:getPackageManager().queryIntentActivities(intent,0)){
+    String pkg=info.activityInfo.packageName;if(!seen.add(pkg)||pkg.equals(getPackageName()))continue;
+    try{JSONObject app=new JSONObject();app.put("package",pkg);app.put("name",info.loadLabel(getPackageManager()).toString());if(apps.length()<12){android.graphics.drawable.Drawable drawable=info.loadIcon(getPackageManager());android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(96,96,android.graphics.Bitmap.Config.ARGB_8888);drawable.setBounds(0,0,96,96);drawable.draw(new android.graphics.Canvas(bitmap));java.io.ByteArrayOutputStream png=new java.io.ByteArrayOutputStream();bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,png);app.put("icon","data:image/png;base64,"+android.util.Base64.encodeToString(png.toByteArray(),android.util.Base64.NO_WRAP));bitmap.recycle();}apps.put(app);}catch(Exception ignored){}
+   }return apps.toString();
+  }
+  @JavascriptInterface public void shareTo(String pkg,String text){runOnUiThread(()->{try{Intent intent=new Intent(Intent.ACTION_SEND);intent.setType("text/plain");intent.putExtra(Intent.EXTRA_TEXT,text);intent.setPackage(pkg);startActivity(intent);}catch(Exception e){android.widget.Toast.makeText(MainActivity.this,"App unavailable. Try More.",android.widget.Toast.LENGTH_SHORT).show();}});}
+  @JavascriptInterface public void copyText(String text){runOnUiThread(()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("News link",text));});}
   @JavascriptInterface public void openSource(String address, String source) { try { Uri uri=Uri.parse(address); if ("https".equals(uri.getScheme())) { Intent intent = new Intent(MainActivity.this, ReaderActivity.class); intent.putExtra("url",address); intent.putExtra("source",source); startActivity(intent); } } catch (Exception ignored) {} }
   @JavascriptInterface public void fetchNews(String language, String topics, String before, String after, String requestId) {
    if (!allowedLanguages.contains(language) || !requestId.matches("[0-9]+") || !before.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") || !after.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) return;
@@ -44,7 +56,12 @@ public class MainActivity extends Activity {
     // Supplement the latest English window with publisher feeds carrying article images.
     String today=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(new java.util.Date());
     if(language.equals("en") && (topics.isEmpty() || topics.equals("world")) && before.compareTo(today)>0) {
-     try { results.put(downloadFeed(topics.equals("world")?"https://feeds.bbci.co.uk/news/world/rss.xml":"https://www.thehindu.com/news/national/kerala/feeder/default.rss")); } catch(Exception ignored) {}
+     String[] feeds=topics.equals("world")?new String[]{"https://feeds.bbci.co.uk/news/world/rss.xml","https://www.theguardian.com/world/rss"}:new String[]{"https://www.thehindu.com/news/national/kerala/feeder/default.rss","https://feeds.feedburner.com/ndtvnews-top-stories"};
+     java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+     java.util.List<java.util.concurrent.Future<String>> futures=new java.util.ArrayList<>();
+     for(String endpoint:feeds)futures.add(pool.submit(()->downloadFeed(endpoint)));
+     for(java.util.concurrent.Future<String> future:futures){try{results.put(future.get(15,java.util.concurrent.TimeUnit.SECONDS));}catch(Exception ignored){future.cancel(true);}}
+     pool.shutdownNow();
     }
     String error=results.length()==0?JSONObject.quote("Unable to load news. Check your connection and try again."):"null";
     String js="window.receiveNewsBatch("+requestId+","+results.toString()+","+error+")";
@@ -54,15 +71,36 @@ public class MainActivity extends Activity {
   private String downloadFeed(String endpoint) throws Exception {
    HttpURLConnection connection=(HttpURLConnection)new URL(endpoint).openConnection();
    try {
-    connection.setConnectTimeout(12000);connection.setReadTimeout(12000);connection.setRequestProperty("User-Agent","arinjoo Android/1.5");
+    connection.setConnectTimeout(12000);connection.setReadTimeout(12000);connection.setRequestProperty("User-Agent","arinjoo Android/1.6");
     if(connection.getResponseCode()!=200)throw new Exception("News source unavailable");
     ByteArrayOutputStream output=new ByteArrayOutputStream();byte[] buffer=new byte[8192];int n;
     try(InputStream input=connection.getInputStream()){while((n=input.read(buffer))!=-1){output.write(buffer,0,n);if(output.size()>1500000)throw new Exception("Feed too large");}}
     return new String(output.toByteArray(),"UTF-8");
    } finally {connection.disconnect();}
   }
+  @JavascriptInterface public void fetchNewsLegacy(String language, String topics, String requestId) {
+   if (!allowedLanguages.contains(language) || !requestId.matches("[0-9]+")) return;
+   StringBuilder query = new StringBuilder();
+   if ("world".equals(topics)) query.append("world news");
+   else if (topics.isEmpty()) query.append("Kerala news");
+   else { for (String topic : topics.split(",")) { if (!allowedTopics.contains(topic)) return; if (query.length()>0) query.append(" OR "); query.append("Kerala ").append(topic); } }
+   new Thread(() -> {
+    HttpURLConnection connection=null;
+    try {
+     String lang = language.equals("en") ? "en-IN" : language;
+     String endpoint="https://news.google.com/rss/search?q="+URLEncoder.encode(query.toString(), "UTF-8")+"&hl="+lang+"&gl=IN&ceid=IN:"+language;
+     connection=(HttpURLConnection)new URL(endpoint).openConnection(); connection.setConnectTimeout(12000); connection.setReadTimeout(12000); connection.setRequestProperty("User-Agent","Arike Android/1.2");
+     if(connection.getResponseCode()!=200) throw new Exception("News source unavailable");
+     ByteArrayOutputStream output=new ByteArrayOutputStream(); byte[] buffer=new byte[8192]; int n; try(InputStream input=connection.getInputStream()){while((n=input.read(buffer))!=-1){output.write(buffer,0,n);if(output.size()>1500000)throw new Exception("Feed too large");}}
+     String xml=new String(output.toByteArray(),"UTF-8");
+     String js="window.receiveNews("+requestId+","+JSONObject.quote(xml)+",null)"; runOnUiThread(() -> web.evaluateJavascript(js,null));
+    } catch(Exception e) { String js="window.receiveNews("+requestId+",null,"+JSONObject.quote("Unable to load news. Check your connection and try again.")+")"; runOnUiThread(() -> web.evaluateJavascript(js,null)); }
+    finally { if(connection!=null)connection.disconnect(); }
+   }).start();
+  }
  }
- @Override public void onCreate(Bundle state) { super.onCreate(state); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; }}); android.widget.FrameLayout root=new android.widget.FrameLayout(this); root.setBackgroundColor(Color.WHITE); root.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1)); setContentView(root); applyInsets(root); web.loadUrl("file:///android_asset/index.html"); }
- static void applyInsets(android.view.View view) { if (Build.VERSION.SDK_INT >= 35) { view.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); v.setPadding(bars.left,bars.top,bars.right,bars.bottom); return insets; }); view.requestApplyInsets(); } }
+ @Override public void onCreate(Bundle state) { super.onCreate(state); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; }}); android.widget.FrameLayout root=new android.widget.FrameLayout(this);root.setBackgroundColor(Color.WHITE);root.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);applyInsets(root); web.loadUrl("file:///android_asset/index.html"); }
+ static void applyInsets(android.view.View view) { if (Build.VERSION.SDK_INT >= 35) { view.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime()); v.setPadding(bars.left,bars.top,bars.right,bars.bottom); return insets; }); view.requestApplyInsets(); } }
+ @Override public void onDestroy(){articleImages.close();web.destroy();super.onDestroy();}
  @Override public void onBackPressed() { web.evaluateJavascript("window.handleBack ? window.handleBack() : false", result -> {if("false".equals(result))finish();}); }
 }
