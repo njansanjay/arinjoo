@@ -1,2 +1,0 @@
-using System; using System.Diagnostics; using System.IO; using System.Windows.Forms;
-class Launcher { [STAThread] static void Main() { var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "index.html"); if (!File.Exists(path)) { MessageBox.Show("Keep Arike Preview.exe alongside index.html and the other app files."); return; } Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } }
