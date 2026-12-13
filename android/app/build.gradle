@@ -2,13 +2,21 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.arikekerala.app'
     compileSdk 36
-    defaultConfig { applicationId 'com.arikekerala.app'; minSdk 24; targetSdk 35; versionCode 12; versionName '1.9.2-beta.1' }
+    defaultConfig { applicationId 'com.arikekerala.app'; minSdk 24; targetSdk 35; versionCode 13; versionName '1.9.2-beta.2' }
     sourceSets { main { assets.srcDirs = ["$buildDir/generated/web"] } }
 }
 tasks.register('copyWeb', Copy) {
     from '../..'
-    include 'index.html', 'style.css', 'app.js', 'fallback/*.jpg', 'sources.json', 'sources.js', 'assets/*.png'
+    include 'index.html', 'style.css', 'enhancements.css', 'app.js', 'features.js', 'fallback/*.jpg', 'sources.json', 'sources.js', 'assets/*.png'
     into "$buildDir/generated/web"
+    inputs.property('appVersion', android.defaultConfig.versionName)
+}
+tasks.named('copyWeb', Copy).configure {
+    doLast {
+        def versionFile = file("$buildDir/generated/web/version.js")
+        versionFile.parentFile.mkdirs()
+        versionFile.text = "window.APP_VERSION = '${android.defaultConfig.versionName}';\n"
+    }
 }
 tasks.named('preBuild').configure { dependsOn 'copyWeb' }
 
