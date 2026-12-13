@@ -1,6 +1,29 @@
 // Profile, comment ownership, and followed-source ranking for the local preview.
 (() => {
-  if (!prefs.name || !prefs.name.trim()) { prefs.name = 'Aarav'; save(); }
+  const RANDOM_NICKNAMES = [
+    'Passionate Reader',
+    'Informed Mind',
+    'Devoted User',
+    'Curious Reader',
+    'Thoughtful Mind',
+    'Avid Explorer',
+    'Keen Observer',
+    'Dedicated Reader',
+    'Quiet Thinker',
+    'Daily Chronicler',
+    'News Enthusiast',
+    'Sharp Observer',
+    'Mindful Reader',
+    'Global Watcher',
+    'Bright Mind',
+    'Steady Reader'
+  ];
+  const randomNickname = () => RANDOM_NICKNAMES[Math.floor(Math.random() * RANDOM_NICKNAMES.length)];
+
+  if (!prefs.name || !prefs.name.trim() || (prefs.name === 'Aarav' && !prefs.customName)) {
+    prefs.name = randomNickname();
+    save();
+  }
 
   const content = document.querySelector('#content');
   const navigation = document.querySelector('#navigation');
@@ -20,7 +43,13 @@
   const followedPublishers = () => new Set((prefs.channels || []).map(normalizePublisher));
   const isFollowedStory = story => followedPublishers().has(normalizePublisher(story?.source));
   const followedQuota = () => Math.min(3, (prefs.channels || []).length) * 5;
-  const displayName = () => (prefs.name || 'Aarav').trim() || 'Aarav';
+  const displayName = () => {
+    if (!prefs.name || !prefs.name.trim()) {
+      prefs.name = randomNickname();
+      save();
+    }
+    return prefs.name.trim();
+  };
   const initials = value => String(value || 'A').trim().charAt(0).toUpperCase() || 'A';
 
   function ensureCommentNode(value, index) {
@@ -230,21 +259,21 @@
     const themeNote = themeMode === 'system'
       ? `Phone default (${effectiveTheme() === 'dark' ? t(21) : t(20)})`
       : themeMode === 'dark' ? t(21) : t(20);
-    return `<div class="profile-page"><div class="profile-toolbar"><h1>Profile</h1><button class="edit-profile" data-profile-action="edit">${editingProfile ? 'Cancel edit' : 'Edit profile'}</button></div><section class="profile-card"><button class="profile-photo" data-profile-action="photo" aria-label="Add or change profile photo">${profileAvatarMarkup()}<span class="photo-plus">+</span></button><div class="profile-copy"><strong>${esc(displayName())}</strong><small>Local profile · stored on this device</small><button class="photo-link" data-profile-action="photo">${prefs.profilePhoto ? 'Change photo' : 'Add profile photo'}</button></div></section>${editingProfile ? `<form id="profileNameForm" class="profile-edit-form"><label for="profileName">Display name</label><input id="profileName" name="profileName" maxlength="40" required value="${esc(displayName())}"><div><button type="button" data-profile-action="edit-cancel">Cancel</button><button class="primary-button" type="submit">Save name</button></div></form>` : ''}<section class="profile-theme-card" aria-label="${esc(t(19))}"><div class="profile-theme-head"><strong>${esc(t(19))}</strong><small>${esc(themeNote)}</small></div><div class="theme-segmented" role="group" aria-label="${esc(t(19))}"><button type="button" data-theme="system" class="${themeMode === 'system' ? 'on' : ''}" aria-pressed="${themeMode === 'system'}">${esc(t(35))}</button><button type="button" data-theme="light" class="${themeMode === 'light' ? 'on' : ''}" aria-pressed="${themeMode === 'light'}">${esc(t(20))}</button><button type="button" data-theme="dark" class="${themeMode === 'dark' ? 'on' : ''}" aria-pressed="${themeMode === 'dark'}">${esc(t(21))}</button></div></section><div class="profile-links"><button class="profile-link-row" data-profile-section="account"><span class="profile-link-icon">◎</span><span><strong>Account</strong><small>Email and password</small></span><b>›</b></button><button class="profile-link-row" data-profile-section="preferences"><span class="profile-link-icon">⚙</span><span><strong>Settings</strong><small>Language, appearance and topics</small></span><b>›</b></button><button class="profile-link-row" data-profile-section="comments"><span class="profile-link-icon">☷</span><span><strong>My comments</strong><small>${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}</small></span><b>›</b></button><button class="profile-link-row" data-profile-section="about"><span class="profile-link-icon">ⓘ</span><span><strong>About us</strong><small>Open source project</small></span><b>›</b></button></div><button class="signout-button" data-profile-action="signout">Sign out</button><p class="profile-version">arinjoo ${esc(window.APP_VERSION || 'beta')}</p></div>`;
+    return `<div class="profile-page"><div class="profile-toolbar"><h1>Profile</h1><button class="edit-profile" data-profile-action="edit">${editingProfile ? 'Cancel edit' : 'Edit profile'}</button></div><section class="profile-card"><button class="profile-photo" data-profile-action="photo" aria-label="Add or change profile photo">${profileAvatarMarkup()}<span class="photo-plus">+</span></button><div class="profile-copy"><strong>${esc(displayName())}</strong><small>Reader profile</small><button class="photo-link" data-profile-action="photo">${prefs.profilePhoto ? 'Change photo' : 'Add profile photo'}</button></div></section>${editingProfile ? `<form id="profileNameForm" class="profile-edit-form"><label for="profileName">Display name</label><input id="profileName" name="profileName" maxlength="40" required placeholder="Enter your name" value="${esc(displayName())}"><div><button type="button" data-profile-action="edit-cancel">Cancel</button><button class="primary-button" type="submit">Save name</button></div></form>` : ''}<section class="profile-theme-card" aria-label="${esc(t(19))}"><div class="profile-theme-head"><strong>${esc(t(19))}</strong><small>${esc(themeNote)}</small></div><div class="theme-segmented" role="group" aria-label="${esc(t(19))}"><button type="button" data-theme="system" class="${themeMode === 'system' ? 'on' : ''}" aria-pressed="${themeMode === 'system'}">${esc(t(35))}</button><button type="button" data-theme="light" class="${themeMode === 'light' ? 'on' : ''}" aria-pressed="${themeMode === 'light'}">${esc(t(20))}</button><button type="button" data-theme="dark" class="${themeMode === 'dark' ? 'on' : ''}" aria-pressed="${themeMode === 'dark'}">${esc(t(21))}</button></div></section><div class="profile-links"><button class="profile-link-row" data-profile-section="account"><span class="profile-link-icon">◎</span><span><strong>Account</strong><small>Email and password</small></span><b>›</b></button><button class="profile-link-row" data-profile-section="preferences"><span class="profile-link-icon">⚙</span><span><strong>Settings</strong><small>Language, appearance and topics</small></span><b>›</b></button><button class="profile-link-row" data-profile-section="comments"><span class="profile-link-icon">☷</span><span><strong>My comments</strong><small>${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}</small></span><b>›</b></button><button class="profile-link-row" data-profile-section="about"><span class="profile-link-icon">ⓘ</span><span><strong>About us</strong><small>Open source project</small></span><b>›</b></button></div><button class="signout-button" data-profile-action="signout">Sign out</button><p class="profile-version">arinjoo ${esc(window.APP_VERSION || 'beta')}</p></div>`;
   }
 
   function renderAccount() {
-    return `<div class="profile-page">${sectionHeader('Account')}<section class="profile-info-card"><span class="profile-info-label">EMAIL</span><strong>Not signed in</strong><p>This beta has no email login or account service. Your profile, likes, saves, and comments are stored only on this device.</p></section><section class="profile-info-card"><span class="profile-info-label">PASSWORD</span><strong>Password changes are unavailable</strong><p>Password management can be added when an account service is connected.</p><button class="disabled-action" disabled>Change password</button></section></div>`;
+    return `<div class="profile-page">${sectionHeader('Account')}<section class="profile-info-card"><span class="profile-info-label">EMAIL</span><strong>Not signed in</strong><p>Account sign-in is not required. You can personalize your display name, photo, and reading preferences directly in your profile.</p></section><section class="profile-info-card"><span class="profile-info-label">PASSWORD</span><strong>Account sign-in coming soon</strong><p>Email and password management will be available once account sync is enabled.</p><button class="disabled-action" disabled>Change password</button></section></div>`;
   }
 
   function renderMyComments() {
     const rows = myCommentRows();
-    const body = rows.length ? rows.map(row => `<button class="my-comment-card" data-open-my-comment="${esc(encodeURIComponent(row.storyUrl))}"><span class="my-comment-story">${esc(row.title)}</span><span class="my-comment-text">${esc(row.item.text)}</span><span class="my-comment-meta">${row.item.created ? esc(new Date(row.item.created).toLocaleDateString(prefs.lang, { month: 'short', day: 'numeric', year: 'numeric' })) : 'Saved on this device'}</span><span class="my-comment-open">Open discussion&nbsp; ›</span></button>`).join('') : '<div class="profile-info-card"><strong>No comments yet</strong><p>Comments you write on stories will appear here.</p></div>';
-    return `<div class="profile-page">${sectionHeader('My comments')}<p class="profile-page-note">Your comment history on this device.</p><div class="my-comments-list">${body}</div></div>`;
+    const body = rows.length ? rows.map(row => `<button class="my-comment-card" data-open-my-comment="${esc(encodeURIComponent(row.storyUrl))}"><span class="my-comment-story">${esc(row.title)}</span><span class="my-comment-text">${esc(row.item.text)}</span><span class="my-comment-meta">${row.item.created ? esc(new Date(row.item.created).toLocaleDateString(prefs.lang, { month: 'short', day: 'numeric', year: 'numeric' })) : 'Recent'}</span><span class="my-comment-open">Open discussion&nbsp; ›</span></button>`).join('') : '<div class="profile-info-card"><strong>No comments yet</strong><p>Comments you write on stories will appear here.</p></div>';
+    return `<div class="profile-page">${sectionHeader('My comments')}<p class="profile-page-note">Stories you have commented on.</p><div class="my-comments-list">${body}</div></div>`;
   }
 
   function renderAbout() {
-    return `<div class="profile-page">${sectionHeader('About us')}<section class="profile-info-card about-card"><div class="about-mark">${brand()}</div><h2>arinjoo</h2><p>An open source news reader project by <button class="inline-link" data-profile-action="github">njansanjay</button>.</p><button class="primary-button github-button" data-profile-action="github">View the project on GitHub</button></section></div>`;
+    return `<div class="profile-page">${sectionHeader('About us')}<section class="profile-info-card about-card"><div class="about-mark">${brand()}</div><p>An open source news reader project by <button class="inline-link" data-profile-action="github">njansanjay</button>.</p></section></div>`;
   }
 
   function updateProfileTab() {
@@ -305,7 +334,7 @@
       if (button.dataset.profileAction === 'edit') { editingProfile = !editingProfile; render(); return; }
       if (button.dataset.profileAction === 'edit-cancel') { editingProfile = false; render(); return; }
       if (button.dataset.profileAction === 'photo') { profilePhotoSheet.showModal(); return; }
-      if (button.dataset.profileAction === 'signout') { alert('This preview has no signed-in account. Your local profile and activity remain on this device.'); return; }
+      if (button.dataset.profileAction === 'signout') { alert('You are currently using a guest profile with no signed-in account.'); return; }
       if (button.dataset.profileAction === 'github') {
         const url = 'https://github.com/njansanjay';
         if (window.AndroidShare?.openExternalLink) AndroidShare.openExternalLink(url); else window.open(url, '_blank', 'noopener');
@@ -326,7 +355,12 @@
   const originalContentChange = content.onchange;
   content.onchange = event => {
     originalContentChange.call(content, event);
-    if (event.target.id === 'name') { prefs.name = event.target.value.trim() || 'Aarav'; save(); }
+    if (event.target.id === 'name') {
+      const value = event.target.value.trim();
+      prefs.name = value || randomNickname();
+      prefs.customName = Boolean(value);
+      save();
+    }
   };
 
   content.addEventListener('submit', event => {
@@ -335,10 +369,34 @@
     const name = document.querySelector('#profileName').value.trim();
     if (!name) return;
     prefs.name = name;
+    prefs.customName = true;
     save();
     editingProfile = false;
     render();
   });
+
+  const originalHandleBack = window.handleBack;
+  window.handleBack = () => {
+    const dialog = document.querySelector('dialog[open]');
+    if (dialog) {
+      dialog.close();
+      return true;
+    }
+    if (tab === 'settings') {
+      if (profilePage !== 'overview') {
+        profilePage = 'overview';
+        editingProfile = false;
+        render();
+        return true;
+      }
+      if (editingProfile) {
+        editingProfile = false;
+        render();
+        return true;
+      }
+    }
+    return originalHandleBack ? originalHandleBack() : false;
+  };
 
   profilePhotoSheet.addEventListener('click', event => {
     const button = event.target.closest('[data-photo-source]');
