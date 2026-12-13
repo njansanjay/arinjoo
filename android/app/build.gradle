@@ -2,12 +2,12 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.arikekerala.app'
     compileSdk 36
-    defaultConfig { applicationId 'com.arikekerala.app'; minSdk 24; targetSdk 35; versionCode 11; versionName '1.9.1' }
+    defaultConfig { applicationId 'com.arikekerala.app'; minSdk 24; targetSdk 35; versionCode 12; versionName '1.9.2-beta.1' }
     sourceSets { main { assets.srcDirs = ["$buildDir/generated/web"] } }
 }
 tasks.register('copyWeb', Copy) {
     from '../..'
-    include 'index.html', 'style.css', 'app.js', 'fallback/*.jpg', 'sources.json', 'sources.js'
+    include 'index.html', 'style.css', 'app.js', 'fallback/*.jpg', 'sources.json', 'sources.js', 'assets/*.png'
     into "$buildDir/generated/web"
 }
 tasks.named('preBuild').configure { dependsOn 'copyWeb' }
