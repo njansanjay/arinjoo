@@ -187,13 +187,13 @@ public class MainActivity extends Activity {
    else removePendingCameraPhoto();
   }
  }
- @Override public void onCreate(Bundle state) { super.onCreate(state); org.json.JSONArray publishers=sourceCatalog();for(int i=0;i<publishers.length();i++){JSONObject publisher=publishers.optJSONObject(i);if(publisher!=null)articleImages.addPublisher(publisher.optString("domain"));}articleImages.addPublisher("bbc.co.uk"); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; } @Override public void onPageFinished(WebView view, String url){ view.postDelayed(() -> dismissSplash(), 350); }}); root=new FrameLayout(this);root.addView(web,new FrameLayout.LayoutParams(-1,-1));splashView=createSplashView();root.addView(splashView,new FrameLayout.LayoutParams(-1,-1));setContentView(root);applyThemeChrome();applyInsets(root); web.loadUrl("file:///android_asset/index.html"); }
+ @Override public void onCreate(Bundle state) { super.onCreate(state); org.json.JSONArray publishers=sourceCatalog();for(int i=0;i<publishers.length();i++){JSONObject publisher=publishers.optJSONObject(i);if(publisher!=null)articleImages.addPublisher(publisher.optString("domain"));}articleImages.addPublisher("bbc.co.uk"); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; } @Override public void onPageFinished(WebView view, String url){ view.postDelayed(() -> dismissSplash(), 350); }}); root=new FrameLayout(this);root.addView(web,new FrameLayout.LayoutParams(-1,-1));splashView=createSplashView();root.addView(splashView,new FrameLayout.LayoutParams(-1,-1));applyThemeChrome();setContentView(root);applyInsets(root); web.loadUrl("file:///android_asset/index.html"); }
  private boolean isSystemDarkMode(){return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;}
  private String savedThemeMode(){return getSharedPreferences("arinjoo_prefs",MODE_PRIVATE).getString("theme","system");}
  private boolean isEffectiveDark(){String mode=savedThemeMode();return "dark".equals(mode)||(!"light".equals(mode)&&isSystemDarkMode());}
  private void applyThemeChrome(){
   boolean dark=isEffectiveDark();
-  int bg=dark?Color.parseColor("#101820"):Color.WHITE;
+  int bg=dark?Color.BLACK:Color.WHITE;
   if(root!=null)root.setBackgroundColor(bg);
   if(web!=null)web.setBackgroundColor(bg);
   getWindow().setStatusBarColor(bg);
@@ -210,8 +210,8 @@ public class MainActivity extends Activity {
  }
  private View createSplashView(){
   boolean dark=isEffectiveDark();
-  int bg=dark?Color.parseColor("#101820"):Color.WHITE;
-  int fg=dark?Color.parseColor("#EDF1F5"):Color.parseColor("#18222B");
+  int bg=dark?Color.BLACK:Color.WHITE;
+  int fg=dark?Color.WHITE:Color.parseColor("#18222B");
   LinearLayout overlay=new LinearLayout(this);overlay.setOrientation(LinearLayout.HORIZONTAL);overlay.setGravity(Gravity.CENTER);overlay.setBackgroundColor(bg);overlay.setClickable(true);
   float d=getResources().getDisplayMetrics().density;
   ImageView logo=new ImageView(this);

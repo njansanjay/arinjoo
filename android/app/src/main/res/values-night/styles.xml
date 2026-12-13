@@ -1,5 +1,6 @@
 <resources>
     <style name="Theme.Arinjoo" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowDisablePreview">true</item>
         <item name="android:windowBackground">@color/launch_bg</item>
         <item name="android:statusBarColor">@color/launch_bg</item>
         <item name="android:navigationBarColor">@color/launch_bg</item>
