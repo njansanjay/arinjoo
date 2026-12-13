@@ -1,27 +1,7 @@
 // Profile, comment ownership, and followed-source ranking for the local preview.
 (() => {
-  const RANDOM_NICKNAMES = [
-    'Passionate Reader',
-    'Informed Mind',
-    'Devoted User',
-    'Curious Reader',
-    'Thoughtful Mind',
-    'Avid Explorer',
-    'Keen Observer',
-    'Dedicated Reader',
-    'Quiet Thinker',
-    'Daily Chronicler',
-    'News Enthusiast',
-    'Sharp Observer',
-    'Mindful Reader',
-    'Global Watcher',
-    'Bright Mind',
-    'Steady Reader'
-  ];
-  const randomNickname = () => RANDOM_NICKNAMES[Math.floor(Math.random() * RANDOM_NICKNAMES.length)];
-
-  if (!prefs.name || !prefs.name.trim() || (prefs.name === 'Aarav' && !prefs.customName)) {
-    prefs.name = randomNickname();
+  if (!prefs.customName || !prefs.name || !prefs.name.trim()) {
+    prefs.name = 'User';
     save();
   }
 
@@ -43,13 +23,7 @@
   const followedPublishers = () => new Set((prefs.channels || []).map(normalizePublisher));
   const isFollowedStory = story => followedPublishers().has(normalizePublisher(story?.source));
   const followedQuota = () => Math.min(3, (prefs.channels || []).length) * 5;
-  const displayName = () => {
-    if (!prefs.name || !prefs.name.trim()) {
-      prefs.name = randomNickname();
-      save();
-    }
-    return prefs.name.trim();
-  };
+  const displayName = () => (prefs.name && prefs.name.trim() ? prefs.name.trim() : 'User');
   const initials = value => String(value || 'A').trim().charAt(0).toUpperCase() || 'A';
 
   function ensureCommentNode(value, index) {
@@ -243,37 +217,51 @@
     return rows.sort((a, b) => (b.item.created || 0) - (a.item.created || 0));
   }
 
+  function profileSvg(name) {
+    const paths = {
+      avatar: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.5-4.3 4.4-6.2 7.5-6.2s6 1.9 7.5 6.2"/>',
+      edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+      account: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9.5" r="3"/><path d="M6.5 18.8c1.3-2.9 3.4-4.3 5.5-4.3s4.2 1.4 5.5 4.3"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74 0-1.25.4-1.51 1Z"/>',
+      comments: '<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9.8 9.8 0 0 1-3.8-.8L3 21l1.4-4.5A8.5 8.5 0 1 1 21 11.5Z"/>',
+      about: '<circle cx="12" cy="12" r="9.5"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+      next: '<path d="m9 6 6 6-6 6"/>',
+      back: '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>'
+    };
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
+  }
+
   function profileAvatarMarkup() {
     return prefs.profilePhoto
       ? `<img src="${esc(prefs.profilePhoto)}" alt="Profile photo">`
-      : `<span>${esc(initials(displayName()))}</span>`;
+      : `<span class="profile-default-avatar">${profileSvg('avatar')}</span>`;
   }
 
-  function sectionHeader(title) {
-    return `<div class="profile-subhead"><button data-profile-action="back" aria-label="Back to profile">‹ Profile</button><h1>${esc(title)}</h1></div>`;
+  function sectionHeader() {
+    return `<div class="profile-subhead"><button class="profile-back-btn" data-profile-action="back" aria-label="Back to profile">${profileSvg('back')}</button></div>`;
+  }
+
+  function profileMenuItem(section, iconName, label, meta = '') {
+    return `<button class="profile-link-row" data-profile-section="${section}"><span class="profile-link-icon">${profileSvg(iconName)}</span><span class="profile-link-label">${esc(label)}</span>${meta ? `<span class="profile-link-meta">${esc(meta)}</span>` : ''}<span class="profile-link-next">${profileSvg('next')}</span></button>`;
   }
 
   function renderOverview() {
     const commentCount = myCommentRows().length;
-    const themeMode = prefs.theme === 'light' || prefs.theme === 'dark' ? prefs.theme : 'system';
-    const themeNote = themeMode === 'system'
-      ? `Phone default (${effectiveTheme() === 'dark' ? t(21) : t(20)})`
-      : themeMode === 'dark' ? t(21) : t(20);
-    return `<div class="profile-page"><div class="profile-toolbar"><h1>Profile</h1><button class="edit-profile" data-profile-action="edit">${editingProfile ? 'Cancel edit' : 'Edit profile'}</button></div><section class="profile-card"><button class="profile-photo" data-profile-action="photo" aria-label="Add or change profile photo">${profileAvatarMarkup()}<span class="photo-plus">+</span></button><div class="profile-copy"><strong>${esc(displayName())}</strong><small>Reader profile</small><button class="photo-link" data-profile-action="photo">${prefs.profilePhoto ? 'Change photo' : 'Add profile photo'}</button></div></section>${editingProfile ? `<form id="profileNameForm" class="profile-edit-form"><label for="profileName">Display name</label><input id="profileName" name="profileName" maxlength="40" required placeholder="Enter your name" value="${esc(displayName())}"><div><button type="button" data-profile-action="edit-cancel">Cancel</button><button class="primary-button" type="submit">Save name</button></div></form>` : ''}<section class="profile-theme-card" aria-label="${esc(t(19))}"><div class="profile-theme-head"><strong>${esc(t(19))}</strong><small>${esc(themeNote)}</small></div><div class="theme-segmented" role="group" aria-label="${esc(t(19))}"><button type="button" data-theme="system" class="${themeMode === 'system' ? 'on' : ''}" aria-pressed="${themeMode === 'system'}">${esc(t(35))}</button><button type="button" data-theme="light" class="${themeMode === 'light' ? 'on' : ''}" aria-pressed="${themeMode === 'light'}">${esc(t(20))}</button><button type="button" data-theme="dark" class="${themeMode === 'dark' ? 'on' : ''}" aria-pressed="${themeMode === 'dark'}">${esc(t(21))}</button></div></section><div class="profile-links"><button class="profile-link-row" data-profile-section="account"><span class="profile-link-icon">◎</span><span><strong>Account</strong><small>Email and password</small></span><b>›</b></button><button class="profile-link-row" data-profile-section="preferences"><span class="profile-link-icon">⚙</span><span><strong>Settings</strong><small>Language, appearance and topics</small></span><b>›</b></button><button class="profile-link-row" data-profile-section="comments"><span class="profile-link-icon">☷</span><span><strong>My comments</strong><small>${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}</small></span><b>›</b></button><button class="profile-link-row" data-profile-section="about"><span class="profile-link-icon">ⓘ</span><span><strong>About us</strong><small>Open source project</small></span><b>›</b></button></div><button class="signout-button" data-profile-action="signout">Sign out</button><p class="profile-version">arinjoo ${esc(window.APP_VERSION || 'beta')}</p></div>`;
+    return `<div class="profile-page"><div class="profile-toolbar"><h1>Profile</h1></div><section class="profile-hero"><button class="profile-photo" data-profile-action="photo" aria-label="Add or change profile photo">${profileAvatarMarkup()}<span class="photo-plus" aria-hidden="true">+</span></button><div class="profile-name-row"><strong>${esc(displayName())}</strong><button class="edit-profile" data-profile-action="edit" aria-label="${editingProfile ? 'Cancel edit profile' : 'Edit profile'}">${profileSvg('edit')}<span>Edit profile</span></button></div>${editingProfile ? `<form id="profileNameForm" class="profile-edit-form"><label for="profileName">Username</label><input id="profileName" name="profileName" maxlength="40" required placeholder="Enter your name" value="${esc(displayName())}"><div><button type="button" data-profile-action="edit-cancel">Cancel</button><button class="primary-button" type="submit">Save</button></div></form>` : ''}</section><nav class="profile-links" aria-label="Profile menu">${profileMenuItem('account', 'account', 'Account')}<hr class="profile-divider-partial">${profileMenuItem('preferences', 'settings', 'Settings')}<hr class="profile-divider-partial">${profileMenuItem('comments', 'comments', 'My comments', commentCount ? String(commentCount) : '')}<hr class="profile-divider-partial">${profileMenuItem('about', 'about', 'About us')}</nav><hr class="profile-divider-full"><p class="profile-version">arinjoo ${esc(window.APP_VERSION || 'beta')}</p></div>`;
   }
 
   function renderAccount() {
-    return `<div class="profile-page">${sectionHeader('Account')}<section class="profile-info-card"><span class="profile-info-label">EMAIL</span><strong>Not signed in</strong><p>Account sign-in is not required. You can personalize your display name, photo, and reading preferences directly in your profile.</p></section><section class="profile-info-card"><span class="profile-info-label">PASSWORD</span><strong>Account sign-in coming soon</strong><p>Email and password management will be available once account sync is enabled.</p><button class="disabled-action" disabled>Change password</button></section></div>`;
+    return `<div class="profile-page">${sectionHeader()}<section class="profile-info-section"><span class="profile-info-label">EMAIL</span><strong>Not signed in</strong><p>Account sign-in is not required. You can personalize your display name, photo, and reading preferences directly in your profile.</p></section><hr class="profile-divider-partial"><section class="profile-info-section"><span class="profile-info-label">PASSWORD</span><strong>Account sign-in coming soon</strong><p>Email and password management will be available once account sync is enabled.</p><button class="disabled-action" disabled>Change password</button></section></div>`;
   }
 
   function renderMyComments() {
     const rows = myCommentRows();
-    const body = rows.length ? rows.map(row => `<button class="my-comment-card" data-open-my-comment="${esc(encodeURIComponent(row.storyUrl))}"><span class="my-comment-story">${esc(row.title)}</span><span class="my-comment-text">${esc(row.item.text)}</span><span class="my-comment-meta">${row.item.created ? esc(new Date(row.item.created).toLocaleDateString(prefs.lang, { month: 'short', day: 'numeric', year: 'numeric' })) : 'Recent'}</span><span class="my-comment-open">Open discussion&nbsp; ›</span></button>`).join('') : '<div class="profile-info-card"><strong>No comments yet</strong><p>Comments you write on stories will appear here.</p></div>';
-    return `<div class="profile-page">${sectionHeader('My comments')}<p class="profile-page-note">Stories you have commented on.</p><div class="my-comments-list">${body}</div></div>`;
+    const body = rows.length ? rows.map(row => `<button class="my-comment-row" data-open-my-comment="${esc(encodeURIComponent(row.storyUrl))}"><span class="my-comment-story">${esc(row.title)}</span><span class="my-comment-text">${esc(row.item.text)}</span><span class="my-comment-meta">${row.item.created ? esc(new Date(row.item.created).toLocaleDateString(prefs.lang, { month: 'short', day: 'numeric', year: 'numeric' })) : 'Recent'} · Open discussion ›</span></button>`).join('<hr class="profile-divider-partial">') : '<div class="profile-info-section"><strong>No comments yet</strong><p>Comments you write on stories will appear here.</p></div>';
+    return `<div class="profile-page">${sectionHeader()}<div class="my-comments-list">${body}</div></div>`;
   }
 
   function renderAbout() {
-    return `<div class="profile-page">${sectionHeader('About us')}<section class="profile-info-card about-card"><div class="about-mark">${brand()}</div><p>An open source news reader project by <button class="inline-link" data-profile-action="github">njansanjay</button>.</p></section></div>`;
+    return `<div class="profile-page">${sectionHeader()}<section class="about-section"><div class="about-mark">${brand()}</div><p>An open source news reader project by <button class="inline-link" data-profile-action="github">njansanjay</button>.</p></section></div>`;
   }
 
   function updateProfileTab() {
@@ -287,7 +275,14 @@
     if (tab !== 'settings') return;
     if (profilePage === 'preferences') {
       const settings = content.querySelector('.settings');
-      if (settings && !settings.querySelector('.profile-subhead')) settings.insertAdjacentHTML('afterbegin', '<div class="profile-subhead preferences-head"><button data-profile-action="back" aria-label="Back to profile">‹ Profile</button></div>');
+      if (settings) {
+        settings.querySelector('h1')?.remove();
+        settings.querySelector('.profile')?.remove();
+        settings.querySelector('#name')?.closest('.setting')?.remove();
+        if (!settings.querySelector('.profile-subhead')) {
+          settings.insertAdjacentHTML('afterbegin', `<div class="profile-subhead preferences-head"><button class="profile-back-btn" data-profile-action="back" aria-label="Back to profile">${profileSvg('back')}</button></div>`);
+        }
+      }
       return;
     }
     if (profilePage === 'account') content.innerHTML = renderAccount();
@@ -331,7 +326,16 @@
         return;
       }
       if (button.dataset.profileAction === 'back') { profilePage = 'overview'; editingProfile = false; render(); return; }
-      if (button.dataset.profileAction === 'edit') { editingProfile = !editingProfile; render(); return; }
+      if (button.dataset.profileAction === 'edit') {
+        editingProfile = !editingProfile;
+        render();
+        if (editingProfile) {
+          const input = document.querySelector('#profileName');
+          input?.focus();
+          input?.setSelectionRange(input.value.length, input.value.length);
+        }
+        return;
+      }
       if (button.dataset.profileAction === 'edit-cancel') { editingProfile = false; render(); return; }
       if (button.dataset.profileAction === 'photo') { profilePhotoSheet.showModal(); return; }
       if (button.dataset.profileAction === 'signout') { alert('You are currently using a guest profile with no signed-in account.'); return; }
@@ -357,8 +361,8 @@
     originalContentChange.call(content, event);
     if (event.target.id === 'name') {
       const value = event.target.value.trim();
-      prefs.name = value || randomNickname();
-      prefs.customName = Boolean(value);
+      prefs.name = value || 'User';
+      prefs.customName = Boolean(value && value !== 'User');
       save();
     }
   };
@@ -367,9 +371,8 @@
     if (event.target.id !== 'profileNameForm') return;
     event.preventDefault();
     const name = document.querySelector('#profileName').value.trim();
-    if (!name) return;
-    prefs.name = name;
-    prefs.customName = true;
+    prefs.name = name || 'User';
+    prefs.customName = Boolean(name && name !== 'User');
     save();
     editingProfile = false;
     render();
