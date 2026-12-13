@@ -69,6 +69,8 @@ button:focus-visible,[role="button"]:focus-visible{outline:2px solid #83a9cc;out
 .comment-row.comment-reply .comment-heart{width:24px}
 .comment-avatar img,.composer-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .composer-avatar{overflow:hidden}
+#comments[open]{inset:0;width:min(100%,600px);height:100dvh;max-height:100dvh;margin:0 auto;border-radius:0}
+#comments .sheet-handle{display:none}
 .feed-divider{display:flex;align-items:center;gap:12px;padding:19px 18px 13px;color:#475c6d;font-size:13px;font-weight:800}
 .feed-divider:after{content:"";height:1px;flex:1;background:#e1e6ea}
 .dark .profile-card{background:#1b2935}

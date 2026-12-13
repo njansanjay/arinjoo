@@ -127,8 +127,7 @@
     if (button.hasAttribute('data-comment-delete')) {
       const path = button.dataset.commentDelete;
       const item = nodeAtPath(path);
-      if (!item?.owner || !confirm('Delete this comment?')) return;
-      removeNodeAtPath(path);
+      if (!item?.owner || !removeNodeAtPath(path)) return;
       openCommentMenu = '';
       if (editingComment === path) editingComment = '';
       save();
@@ -278,8 +277,7 @@
     replyingTo = '';
     openCommentMenu = '';
     showComments();
-    const story = findStory(storyUrl) || saved[storyUrl];
-    document.querySelector('#commentsTitle').textContent = story?.title || 'Comments';
+    document.querySelector('#commentsTitle').textContent = 'Comments';
     document.querySelector('#comments').showModal();
     if (path) {
       const item = nodeAtPath(path);
@@ -316,8 +314,7 @@
     originalContentClick.call(content, event);
     if (followButton && tab === 'home') prioritizeExistingHome();
     if (commentButton) {
-      const story = findStory(decodeURIComponent(commentButton.dataset.id || ''));
-      if (story) document.querySelector('#commentsTitle').textContent = story.title;
+      document.querySelector('#commentsTitle').textContent = 'Comments';
       showComments();
     }
   };
