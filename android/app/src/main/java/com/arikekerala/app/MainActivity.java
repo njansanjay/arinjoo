@@ -8,18 +8,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.JavascriptInterface;
-import android.Manifest;
-import android.accounts.AccountManager;
-import android.content.pm.PackageManager;
-import android.location.Address;
-import android.location.Geocoder;
-import android.location.Location;
-import android.location.LocationListener;
-import android.location.LocationManager;
 import android.os.Build;
-import android.os.Looper;
-import java.util.List;
-import java.util.Locale;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -49,7 +38,7 @@ public class MainActivity extends Activity {
  private FrameLayout root;
  private View splashView;
  private boolean splashDismissed = false;
- private static final int PICK_PROFILE_PHOTO=4101, TAKE_PROFILE_PHOTO=4102, PICK_GOOGLE_ACCOUNT=4103, REQ_LOCATION_PERMISSION=4104;
+ private static final int PICK_PROFILE_PHOTO=4101, TAKE_PROFILE_PHOTO=4102;
  private Uri pendingCameraPhoto;
  private org.json.JSONArray sourceCatalog(){try(InputStream input=getAssets().open("sources.json")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buffer=new byte[4096];int n;while((n=input.read(buffer))!=-1)out.write(buffer,0,n);return new org.json.JSONArray(out.toString("UTF-8"));}catch(Exception e){return new org.json.JSONArray();}}
  private final ArticleImages articleImages=new ArticleImages();
@@ -74,38 +63,6 @@ public class MainActivity extends Activity {
   @JavascriptInterface public void copyText(String text){runOnUiThread(()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("News link",text));});}
   @JavascriptInterface public void chooseProfilePhoto(){runOnUiThread(()->openProfileGallery());}
   @JavascriptInterface public void takeProfilePhoto(){runOnUiThread(()->openProfileCamera());}
-  @JavascriptInterface public void signInWithGoogle(){runOnUiThread(()->openGoogleAccountPicker());}
-  @JavascriptInterface public void requestLocationPermission(){runOnUiThread(()->askOrResolveLocation());}
-  @JavascriptInterface public void refreshLocationIfPermitted(){runOnUiThread(()->{if(hasLocationPermission())resolveUserLocation();});}
-  @JavascriptInterface public void fetchLocalNews(String language, String city, String region, String requestId){
-   if(!allowedLanguages.contains(language)||!requestId.matches("[0-9]+")||city==null)return;
-   final String cleanCity=city.trim().replaceAll("[\"<>]","");
-   final String cleanRegion=region==null?"":region.trim().replaceAll("[\"<>]","");
-   if(cleanCity.isEmpty()||cleanCity.length()>80)return;
-   new Thread(()->{
-    java.util.List<String> endpoints=new java.util.ArrayList<>();
-    String lang=language.equals("en")?"en-IN":language;
-    String suffix="&hl="+lang+"&gl=IN&ceid=IN:"+language;
-    try{
-     String after=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new java.util.Date(System.currentTimeMillis()-14L*86400000L));
-     endpoints.add("https://news.google.com/rss/search?q="+URLEncoder.encode("\""+cleanCity+"\" after:"+after,"UTF-8")+suffix);
-     if(!cleanRegion.isEmpty()&&!cleanRegion.equalsIgnoreCase(cleanCity)){
-      endpoints.add("https://news.google.com/rss/search?q="+URLEncoder.encode("\""+cleanCity+"\" \""+cleanRegion+"\" after:"+after,"UTF-8")+suffix);
-     }
-    }catch(Exception ignored){}
-    org.json.JSONArray xmls=new org.json.JSONArray();
-    java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(2);
-    java.util.List<java.util.concurrent.Future<String>> futures=new java.util.ArrayList<>();
-    for(String endpoint:endpoints)futures.add(pool.submit(()->downloadFeed(endpoint)));
-    long deadline=System.currentTimeMillis()+15000;
-    for(java.util.concurrent.Future<String> future:futures){
-     try{String xml=future.get(Math.max(1,deadline-System.currentTimeMillis()),java.util.concurrent.TimeUnit.MILLISECONDS);if(xml!=null&&!xml.isEmpty())xmls.put(xml);}catch(Exception ignored){future.cancel(true);}
-    }
-    pool.shutdownNow();
-    String js="window.receiveLocalNewsBatch && window.receiveLocalNewsBatch("+requestId+","+xmls.toString()+")";
-    runOnUiThread(()->web.evaluateJavascript(js,null));
-   }).start();
-  }
   @JavascriptInterface public void openExternalLink(String address){try{Uri uri=Uri.parse(address);if("https".equals(uri.getScheme())&&"github.com".equals(uri.getHost()))startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){}}
   @JavascriptInterface public void openSource(String address, String source) { try { Uri uri=Uri.parse(address); if ("https".equals(uri.getScheme())) { Intent intent = new Intent(MainActivity.this, ReaderActivity.class); intent.putExtra("url",address); intent.putExtra("source",source); startActivity(intent); } } catch (Exception ignored) {} }
   @JavascriptInterface public void fetchNews(String language, String topics, String before, String after, String requestId) {
@@ -224,134 +181,11 @@ public class MainActivity extends Activity {
  }
  @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
   super.onActivityResult(requestCode,resultCode,data);
-  if(requestCode==PICK_GOOGLE_ACCOUNT){
-   if(resultCode==RESULT_OK&&data!=null){
-    String accountName=data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
-    if(accountName!=null&&!accountName.trim().isEmpty()){
-     String js="window.receiveGoogleAccount && window.receiveGoogleAccount("+JSONObject.quote(accountName.trim())+")";
-     if(web!=null)web.evaluateJavascript(js,null);
-    }
-   }
-   return;
-  }
   if(requestCode==PICK_PROFILE_PHOTO){if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null)importProfilePhoto(data.getData());return;}
   if(requestCode==TAKE_PROFILE_PHOTO){
    if(resultCode==RESULT_OK){if(pendingCameraPhoto!=null)importProfilePhoto(pendingCameraPhoto);else if(data!=null&&data.getExtras()!=null&&data.getExtras().get("data") instanceof Bitmap)sendProfilePhoto((Bitmap)data.getExtras().get("data"));else profilePhotoFailed();}
    else removePendingCameraPhoto();
   }
- }
- @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
-  super.onRequestPermissionsResult(requestCode,permissions,grantResults);
-  if(requestCode==REQ_LOCATION_PERMISSION){
-   if(hasLocationPermission())resolveUserLocation();
-   else notifyLocationResult("","","","denied");
-  }
- }
- private boolean hasLocationPermission(){
-  return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED
-   || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
- }
- private void openGoogleAccountPicker(){
-  try{
-   Intent intent=AccountManager.newChooseAccountIntent(null,null,new String[]{"com.google"},null,null,null,null);
-   if(intent.resolveActivity(getPackageManager())!=null)startActivityForResult(intent,PICK_GOOGLE_ACCOUNT);
-   else if(web!=null)web.evaluateJavascript("window.receiveGoogleAccountError && window.receiveGoogleAccountError(\"unavailable\")",null);
-  }catch(Exception e){
-   if(web!=null)web.evaluateJavascript("window.receiveGoogleAccountError && window.receiveGoogleAccountError(\"unavailable\")",null);
-  }
- }
- private void askOrResolveLocation(){
-  if(hasLocationPermission())resolveUserLocation();
-  else requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION},REQ_LOCATION_PERMISSION);
- }
- @SuppressWarnings("MissingPermission")
- private void resolveUserLocation(){
-  if(!hasLocationPermission()){notifyLocationResult("","","","denied");return;}
-  try{
-   LocationManager lm=(LocationManager)getSystemService(LOCATION_SERVICE);
-   if(lm==null){notifyLocationResult("","","","unavailable");return;}
-   Location best=null;
-   for(String provider:new String[]{LocationManager.NETWORK_PROVIDER,LocationManager.GPS_PROVIDER,LocationManager.PASSIVE_PROVIDER}){
-    try{
-     Location loc=lm.getLastKnownLocation(provider);
-     if(loc!=null&&(best==null||loc.getTime()>best.getTime()))best=loc;
-    }catch(Exception ignored){}
-   }
-   if(best!=null&&(System.currentTimeMillis()-best.getTime())<3600000L){
-    reverseGeocodeAndNotify(best.getLatitude(),best.getLongitude());
-    return;
-   }
-   String activeProvider=lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)?LocationManager.NETWORK_PROVIDER:(lm.isProviderEnabled(LocationManager.GPS_PROVIDER)?LocationManager.GPS_PROVIDER:null);
-   if(activeProvider==null){
-    if(best!=null)reverseGeocodeAndNotify(best.getLatitude(),best.getLongitude());
-    else notifyLocationResult("","","","unavailable");
-    return;
-   }
-   final Location fallbackBest=best;
-   if(android.os.Build.VERSION.SDK_INT>=30){
-    lm.getCurrentLocation(activeProvider,null,getMainExecutor(),loc->{
-     if(loc!=null)reverseGeocodeAndNotify(loc.getLatitude(),loc.getLongitude());
-     else if(fallbackBest!=null)reverseGeocodeAndNotify(fallbackBest.getLatitude(),fallbackBest.getLongitude());
-     else notifyLocationResult("","","","unavailable");
-    });
-   }else{
-    final boolean[] done={false};
-    final LocationListener listener=new LocationListener(){
-     @Override public void onLocationChanged(Location loc){if(done[0])return;done[0]=true;try{lm.removeUpdates(this);}catch(Exception ignored){}reverseGeocodeAndNotify(loc.getLatitude(),loc.getLongitude());}
-     @Override public void onStatusChanged(String p,int s,Bundle e){}
-     @Override public void onProviderEnabled(String p){}
-     @Override public void onProviderDisabled(String p){}
-    };
-    lm.requestSingleUpdate(activeProvider,listener,Looper.getMainLooper());
-    new android.os.Handler(Looper.getMainLooper()).postDelayed(()->{
-     if(done[0])return;done[0]=true;
-     try{lm.removeUpdates(listener);}catch(Exception ignored){}
-     if(fallbackBest!=null)reverseGeocodeAndNotify(fallbackBest.getLatitude(),fallbackBest.getLongitude());
-     else notifyLocationResult("","","","unavailable");
-    },6000);
-   }
-  }catch(Exception e){notifyLocationResult("","","","unavailable");}
- }
- private void reverseGeocodeAndNotify(double lat,double lon){
-  new Thread(()->{
-   String city="",region="",country="";
-   try{
-    if(Geocoder.isPresent()){
-     Geocoder geocoder=new Geocoder(MainActivity.this,Locale.ENGLISH);
-     List<Address> list=geocoder.getFromLocation(lat,lon,1);
-     if(list!=null&&!list.isEmpty()){
-      Address a=list.get(0);
-      if(a.getLocality()!=null)city=a.getLocality();
-      else if(a.getSubAdminArea()!=null)city=a.getSubAdminArea();
-      if(a.getAdminArea()!=null)region=a.getAdminArea();
-      if(a.getCountryName()!=null)country=a.getCountryName();
-     }
-    }
-   }catch(Exception ignored){}
-   if(city.isEmpty()){
-    HttpURLConnection conn=null;
-    try{
-     String url="https://api.bigdatacloud.net/data/reverse-geocode-client?latitude="+lat+"&longitude="+lon+"&localityLanguage=en";
-     conn=(HttpURLConnection)new URL(url).openConnection();
-     conn.setConnectTimeout(8000);conn.setReadTimeout(8000);
-     if(conn.getResponseCode()==200){
-      ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;
-      try(InputStream in=conn.getInputStream()){while((n=in.read(buf))!=-1)out.write(buf,0,n);}
-      JSONObject json=new JSONObject(out.toString("UTF-8"));
-      city=json.optString("city","");
-      if(city.isEmpty())city=json.optString("locality","");
-      if(region.isEmpty())region=json.optString("principalSubdivision","");
-      if(country.isEmpty())country=json.optString("countryName","");
-     }
-    }catch(Exception ignored){}
-    finally{if(conn!=null)conn.disconnect();}
-   }
-   notifyLocationResult(city,region,country,city.isEmpty()?"unavailable":"granted");
-  }).start();
- }
- private void notifyLocationResult(String city,String region,String country,String status){
-  String js="window.receiveUserLocation && window.receiveUserLocation("+JSONObject.quote(city==null?"":city)+","+JSONObject.quote(region==null?"":region)+","+JSONObject.quote(country==null?"":country)+","+JSONObject.quote(status)+")";
-  if(web!=null)runOnUiThread(()->web.evaluateJavascript(js,null));
  }
  @Override public void onCreate(Bundle state) { super.onCreate(state); org.json.JSONArray publishers=sourceCatalog();for(int i=0;i<publishers.length();i++){JSONObject publisher=publishers.optJSONObject(i);if(publisher!=null)articleImages.addPublisher(publisher.optString("domain"));}articleImages.addPublisher("bbc.co.uk"); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; } @Override public void onPageFinished(WebView view, String url){ view.postDelayed(() -> dismissSplash(), 350); }}); root=new FrameLayout(this);root.addView(web,new FrameLayout.LayoutParams(-1,-1));splashView=createSplashView();root.addView(splashView,new FrameLayout.LayoutParams(-1,-1));applyThemeChrome();setContentView(root);applyInsets(root); web.loadUrl("file:///android_asset/index.html"); }
  private boolean isSystemDarkMode(){return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;}
