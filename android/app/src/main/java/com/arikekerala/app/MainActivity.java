@@ -45,6 +45,11 @@ public class MainActivity extends Activity {
  private final Set<String> allowedLanguages = new HashSet<>(Arrays.asList("en","ml","ta","kn","te","hi"));
  private final Set<String> allowedTopics = new HashSet<>(Arrays.asList("nature","culture","food","crime","finance","world"));
  public class Bridge {
+  @JavascriptInterface public boolean morningNewsEnabled(){return MorningNews.enabled(MainActivity.this);}
+  @JavascriptInterface public void setMorningNewsEnabled(boolean enabled){runOnUiThread(()->{
+   if(enabled && Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},600);return;}
+   MorningNews.setEnabled(MainActivity.this,enabled);
+  });}
   @JavascriptInterface public String getSourceCatalog(){return sourceCatalog().toString();}
   @JavascriptInterface public boolean isSystemDark(){return isSystemDarkMode();}
   @JavascriptInterface public void setThemeMode(String mode){if(!"system".equals(mode)&&!"light".equals(mode)&&!"dark".equals(mode))return;getSharedPreferences("arinjoo_prefs",MODE_PRIVATE).edit().putString("theme",mode).apply();runOnUiThread(()->applyThemeChrome());}
@@ -187,7 +192,7 @@ public class MainActivity extends Activity {
    else removePendingCameraPhoto();
   }
  }
- @Override public void onCreate(Bundle state) { super.onCreate(state); org.json.JSONArray publishers=sourceCatalog();for(int i=0;i<publishers.length();i++){JSONObject publisher=publishers.optJSONObject(i);if(publisher!=null)articleImages.addPublisher(publisher.optString("domain"));}articleImages.addPublisher("bbc.co.uk"); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; } @Override public void onPageFinished(WebView view, String url){ view.postDelayed(() -> dismissSplash(), 350); }}); root=new FrameLayout(this);root.addView(web,new FrameLayout.LayoutParams(-1,-1));splashView=createSplashView();root.addView(splashView,new FrameLayout.LayoutParams(-1,-1));applyThemeChrome();setContentView(root);applyInsets(root); web.loadUrl("file:///android_asset/index.html"); }
+ @Override public void onCreate(Bundle state) { super.onCreate(state); MorningNews.schedule(this); org.json.JSONArray publishers=sourceCatalog();for(int i=0;i<publishers.length();i++){JSONObject publisher=publishers.optJSONObject(i);if(publisher!=null)articleImages.addPublisher(publisher.optString("domain"));}articleImages.addPublisher("bbc.co.uk"); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; } @Override public void onPageFinished(WebView view, String url){ view.postDelayed(() -> dismissSplash(), 350); }}); root=new FrameLayout(this);root.addView(web,new FrameLayout.LayoutParams(-1,-1));splashView=createSplashView();root.addView(splashView,new FrameLayout.LayoutParams(-1,-1));applyThemeChrome();setContentView(root);applyInsets(root); web.loadUrl("file:///android_asset/index.html"); }
  private boolean isSystemDarkMode(){return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;}
  private String savedThemeMode(){return getSharedPreferences("arinjoo_prefs",MODE_PRIVATE).getString("theme","system");}
  private boolean isEffectiveDark(){String mode=savedThemeMode();return "dark".equals(mode)||(!"light".equals(mode)&&isSystemDarkMode());}
@@ -230,6 +235,7 @@ public class MainActivity extends Activity {
   splashView.animate().alpha(0f).setDuration(180).withEndAction(()->{if(root!=null&&splashView!=null){root.removeView(splashView);splashView=null;}}).start();
  }
  @Override public void onConfigurationChanged(Configuration newConfig){super.onConfigurationChanged(newConfig);applyThemeChrome();if(web!=null)web.evaluateJavascript("window.onSystemThemeChanged && window.onSystemThemeChanged()",null);}
+ @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){super.onRequestPermissionsResult(code,permissions,results);if(code==600){MorningNews.setEnabled(this,results.length>0 && results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);web.evaluateJavascript("window.dispatchEvent(new Event('morningNewsPermissionChanged'))",null);}}
  static void applyInsets(android.view.View view) { if (Build.VERSION.SDK_INT >= 35) { view.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime()); v.setPadding(bars.left,bars.top,bars.right,bars.bottom); return insets; }); view.requestApplyInsets(); } }
  @Override public void onDestroy(){articleImages.close();web.destroy();super.onDestroy();}
  @Override public void onBackPressed() { web.evaluateJavascript("window.handleBack ? window.handleBack() : false", result -> {if("false".equals(result))finish();}); }

@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.arikekerala.app'
     compileSdk 36
-    defaultConfig { applicationId 'com.arikekerala.app'; minSdk 24; targetSdk 35; versionCode 19; versionName '1.9.2' }
+    defaultConfig { applicationId 'com.arikekerala.app'; minSdk 24; targetSdk 35; versionCode 21; versionName '1.9.3' }
     sourceSets { main { assets.srcDirs = ["$buildDir/generated/web"] } }
 }
 tasks.register('copyWeb', Copy) {
