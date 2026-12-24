@@ -28,10 +28,7 @@ public class MorningNews extends BroadcastReceiver {
   PendingIntent pending=PendingIntent.getBroadcast(context,0,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   alarms.cancel(pending);
   if(!enabled(context)){((android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE)).cancel(600);return;}
-  Calendar next=Calendar.getInstance();next.set(Calendar.MINUTE,0);next.set(Calendar.SECOND,0);next.set(Calendar.MILLISECOND,0);
-  long now=System.currentTimeMillis();next.set(Calendar.HOUR_OF_DAY,6);
-  if(next.getTimeInMillis()<=now)next.set(Calendar.HOUR_OF_DAY,17);
-  if(next.getTimeInMillis()<=now){next.add(Calendar.DAY_OF_YEAR,1);next.set(Calendar.HOUR_OF_DAY,6);}
+  Calendar next=ReminderSchedule.next(Calendar.getInstance());
   alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next.getTimeInMillis(),pending);
  }
  @Override public void onReceive(Context context,Intent intent){
