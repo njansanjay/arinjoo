@@ -12,4 +12,4 @@ Run `android/tests/run-schedule-tests.sh` with a JDK on PATH to verify the daily
 
 ## License
 
-The project's original source code is licensed under [PolyForm Noncommercial 1.0.0](LICENSE.md). Third-party content and dependencies retain their respective licenses.
+The project's original source code is licensed under the [GNU General Public License, version 3 only](LICENSE). Copyright © 2026 njansanjay. Third-party content and dependencies retain their respective licenses.
