@@ -38,7 +38,7 @@ public class MorningNews extends BroadcastReceiver {
   PendingIntent pending=PendingIntent.getBroadcast(context,0,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   alarms.cancel(pending);
   if(!enabled(context)){((android.app.job.JobScheduler)context.getSystemService(Context.JOB_SCHEDULER_SERVICE)).cancel(600);return;}
-  Calendar next=ReminderSchedule.next(Calendar.getInstance(KERALA));
+  Calendar next=ReminderSchedule.next(Calendar.getInstance());
   alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next.getTimeInMillis(),pending);
  }
  @Override public void onReceive(Context context,Intent intent){
@@ -63,7 +63,10 @@ public class MorningNews extends BroadcastReceiver {
   HttpURLConnection connection=null;
   try{
    String locale=language.equals("en")?"en-IN":language;
-   String endpoint="https://news.google.com/rss/search?q="+URLEncoder.encode("Kerala news when:12h","UTF-8")+"&hl="+locale+"&gl=IN&ceid=IN:"+language;
+   String query=language.equals("ml")?"കേരള വാർത്തകൾ":language.equals("ta")?"கேரளா செய்திகள்":
+    language.equals("kn")?"ಕೇರಳ ಸುದ್ದಿ":language.equals("te")?"కేరళ వార్తలు":
+    language.equals("hi")?"केरल समाचार":"Kerala news";
+   String endpoint="https://news.google.com/rss/search?q="+URLEncoder.encode(query+" when:12h","UTF-8")+"&hl="+locale+"&gl=IN&ceid=IN:"+language;
    connection=(HttpURLConnection)new URL(endpoint).openConnection();connection.setConnectTimeout(10000);connection.setReadTimeout(10000);
    connection.setRequestProperty("User-Agent","arinjoo Android/1.9.4");
    if(connection.getResponseCode()!=200)return;
@@ -78,7 +81,7 @@ public class MorningNews extends BroadcastReceiver {
       inItem=false;
       if(title!=null&&!title.isEmpty()&&date!=null){
        try{long age=System.currentTimeMillis()-new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z",Locale.US).parse(date).getTime();
-        if(age>=-300000&&age<=12*60*60*1000L&&!titles.contains(title))titles.add(title);
+        if(age>=-300000&&age<=12*60*60*1000L&&matchesLanguage(title,language)&&!titles.contains(title))titles.add(title);
        }catch(Exception ignored){}
       }
      }
@@ -102,5 +105,11 @@ public class MorningNews extends BroadcastReceiver {
     context.getSharedPreferences(PREFS,0).edit().putString("last_digest",key).apply();
    }
   }catch(Exception ignored){}finally{if(connection!=null)connection.disconnect();}
+ }
+ private static boolean matchesLanguage(String title,String language){
+  if(language.equals("en"))return true;
+  int first=language.equals("hi")?0x0900:language.equals("ta")?0x0B80:language.equals("te")?0x0C00:language.equals("kn")?0x0C80:0x0D00;
+  for(int i=0;i<title.length();i++){char c=title.charAt(i);if(c>=first&&c<first+0x80)return true;}
+  return false;
  }
 }
