@@ -261,7 +261,7 @@
   }
 
   function renderAbout() {
-    return `<div class="profile-page">${sectionHeader()}<section class="about-section"><div class="about-mark">${brand()}</div><p>An open source news reader project by <button class="inline-link" data-profile-action="github">njansanjay</button>.</p></section></div>`;
+    return `<div class="profile-page">${sectionHeader()}<section class="about-section"><div class="about-mark">${brand()}</div><p>A news reader project by <button class="inline-link" data-profile-action="github">njansanjay</button>.</p><p>Source code: PolyForm Noncommercial 1.0.0.</p></section></div>`;
   }
 
   function updateProfileTab() {

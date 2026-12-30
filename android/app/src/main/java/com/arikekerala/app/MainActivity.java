@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
  private final Set<String> allowedTopics = new HashSet<>(Arrays.asList("nature","culture","food","crime","finance","world"));
  public class Bridge {
   @JavascriptInterface public boolean morningNewsEnabled(){return MorningNews.enabled(MainActivity.this);}
+  @JavascriptInterface public void setNotificationLanguage(String language){MorningNews.setLanguage(MainActivity.this,language);}
   @JavascriptInterface public void setMorningNewsEnabled(boolean enabled){runOnUiThread(()->{
    if(enabled && Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},600);return;}
    MorningNews.setEnabled(MainActivity.this,enabled);
@@ -53,7 +54,10 @@ public class MainActivity extends Activity {
   @JavascriptInterface public String getSourceCatalog(){return sourceCatalog().toString();}
   @JavascriptInterface public boolean isSystemDark(){return isSystemDarkMode();}
   @JavascriptInterface public void setThemeMode(String mode){if(!"system".equals(mode)&&!"light".equals(mode)&&!"dark".equals(mode))return;getSharedPreferences("arinjoo_prefs",MODE_PRIVATE).edit().putString("theme",mode).apply();runOnUiThread(()->applyThemeChrome());}
-  @JavascriptInterface public void onAppReady(){runOnUiThread(()->dismissSplash());}
+  @JavascriptInterface public void onAppReady(){runOnUiThread(()->{dismissSplash();if(!MorningNews.configured(MainActivity.this)){
+   if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},600);
+   else MorningNews.setEnabled(MainActivity.this,true);
+  }});}
   @JavascriptInterface public void requestImage(String address){articleImages.request(address,image->runOnUiThread(()->web.evaluateJavascript("window.receiveArticleImage("+JSONObject.quote(address)+","+JSONObject.quote(image)+")",null)));}
   @JavascriptInterface public void share(String text) { Intent intent = new Intent(Intent.ACTION_SEND); intent.setType("text/plain"); intent.putExtra(Intent.EXTRA_TEXT, text); startActivity(Intent.createChooser(intent, "Share story")); }
   @JavascriptInterface public String getShareTargets() {
