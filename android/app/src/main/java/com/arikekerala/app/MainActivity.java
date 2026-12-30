@@ -2,14 +2,27 @@ package com.arikekerala.app;
 import android.app.Activity;
 import android.os.Bundle;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.JavascriptInterface;
 import android.os.Build;
+import android.view.Gravity;
+import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Typeface;
+import android.provider.MediaStore;
+import android.content.ContentValues;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import org.json.JSONObject;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -22,12 +35,29 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
  private WebView web;
+ private FrameLayout root;
+ private View splashView;
+ private boolean splashDismissed = false;
+ private static final int PICK_PROFILE_PHOTO=4101, TAKE_PROFILE_PHOTO=4102;
+ private Uri pendingCameraPhoto;
  private org.json.JSONArray sourceCatalog(){try(InputStream input=getAssets().open("sources.json")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buffer=new byte[4096];int n;while((n=input.read(buffer))!=-1)out.write(buffer,0,n);return new org.json.JSONArray(out.toString("UTF-8"));}catch(Exception e){return new org.json.JSONArray();}}
  private final ArticleImages articleImages=new ArticleImages();
  private final Set<String> allowedLanguages = new HashSet<>(Arrays.asList("en","ml","ta","kn","te","hi"));
  private final Set<String> allowedTopics = new HashSet<>(Arrays.asList("nature","culture","food","crime","finance","world"));
  public class Bridge {
+  @JavascriptInterface public boolean morningNewsEnabled(){return MorningNews.enabled(MainActivity.this);}
+  @JavascriptInterface public void setNotificationLanguage(String language){MorningNews.setLanguage(MainActivity.this,language);}
+  @JavascriptInterface public void setMorningNewsEnabled(boolean enabled){runOnUiThread(()->{
+   if(enabled && Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},600);return;}
+   MorningNews.setEnabled(MainActivity.this,enabled);
+  });}
   @JavascriptInterface public String getSourceCatalog(){return sourceCatalog().toString();}
+  @JavascriptInterface public boolean isSystemDark(){return isSystemDarkMode();}
+  @JavascriptInterface public void setThemeMode(String mode){if(!"system".equals(mode)&&!"light".equals(mode)&&!"dark".equals(mode))return;getSharedPreferences("arinjoo_prefs",MODE_PRIVATE).edit().putString("theme",mode).apply();runOnUiThread(()->applyThemeChrome());}
+  @JavascriptInterface public void onAppReady(){runOnUiThread(()->{dismissSplash();if(!MorningNews.configured(MainActivity.this)){
+   if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},600);
+   else MorningNews.setEnabled(MainActivity.this,true);
+  }});}
   @JavascriptInterface public void requestImage(String address){articleImages.request(address,image->runOnUiThread(()->web.evaluateJavascript("window.receiveArticleImage("+JSONObject.quote(address)+","+JSONObject.quote(image)+")",null)));}
   @JavascriptInterface public void share(String text) { Intent intent = new Intent(Intent.ACTION_SEND); intent.setType("text/plain"); intent.putExtra(Intent.EXTRA_TEXT, text); startActivity(Intent.createChooser(intent, "Share story")); }
   @JavascriptInterface public String getShareTargets() {
@@ -40,6 +70,9 @@ public class MainActivity extends Activity {
   }
   @JavascriptInterface public void shareTo(String pkg,String text){runOnUiThread(()->{try{Intent intent=new Intent(Intent.ACTION_SEND);intent.setType("text/plain");intent.putExtra(Intent.EXTRA_TEXT,text);intent.setPackage(pkg);startActivity(intent);}catch(Exception e){android.widget.Toast.makeText(MainActivity.this,"App unavailable. Try More.",android.widget.Toast.LENGTH_SHORT).show();}});}
   @JavascriptInterface public void copyText(String text){runOnUiThread(()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("News link",text));});}
+  @JavascriptInterface public void chooseProfilePhoto(){runOnUiThread(()->openProfileGallery());}
+  @JavascriptInterface public void takeProfilePhoto(){runOnUiThread(()->openProfileCamera());}
+  @JavascriptInterface public void openExternalLink(String address){try{Uri uri=Uri.parse(address);if("https".equals(uri.getScheme())&&"github.com".equals(uri.getHost()))startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception ignored){}}
   @JavascriptInterface public void openSource(String address, String source) { try { Uri uri=Uri.parse(address); if ("https".equals(uri.getScheme())) { Intent intent = new Intent(MainActivity.this, ReaderActivity.class); intent.putExtra("url",address); intent.putExtra("source",source); startActivity(intent); } } catch (Exception ignored) {} }
   @JavascriptInterface public void fetchNews(String language, String topics, String before, String after, String requestId) {
    if (!allowedLanguages.contains(language) || !requestId.matches("[0-9]+") || !before.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") || !after.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) return;
@@ -118,7 +151,95 @@ public class MainActivity extends Activity {
    }).start();
   }
  }
- @Override public void onCreate(Bundle state) { super.onCreate(state); org.json.JSONArray publishers=sourceCatalog();for(int i=0;i<publishers.length();i++){JSONObject publisher=publishers.optJSONObject(i);if(publisher!=null)articleImages.addPublisher(publisher.optString("domain"));}articleImages.addPublisher("bbc.co.uk"); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; }}); android.widget.FrameLayout root=new android.widget.FrameLayout(this);root.setBackgroundColor(Color.WHITE);root.addView(web,new android.widget.FrameLayout.LayoutParams(-1,-1));setContentView(root);applyInsets(root); web.loadUrl("file:///android_asset/index.html"); }
+ private void openProfileGallery(){try{Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);picker.setType("image/*");picker.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(picker,PICK_PROFILE_PHOTO);}catch(Exception e){profilePhotoFailed();}}
+ private void openProfileCamera(){
+  Intent camera=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+  if(camera.resolveActivity(getPackageManager())==null){profilePhotoFailed();return;}
+  pendingCameraPhoto=null;
+  if(Build.VERSION.SDK_INT>=29){
+   try{ContentValues values=new ContentValues();values.put(MediaStore.Images.Media.DISPLAY_NAME,"arinjoo-profile-"+System.currentTimeMillis()+".jpg");values.put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/arinjoo");values.put(MediaStore.Images.Media.IS_PENDING,1);pendingCameraPhoto=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);}catch(Exception ignored){}
+  }
+  if(pendingCameraPhoto!=null){int flags=Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION;camera.putExtra(MediaStore.EXTRA_OUTPUT,pendingCameraPhoto);camera.addFlags(flags);for(android.content.pm.ResolveInfo info:getPackageManager().queryIntentActivities(camera,0)){try{grantUriPermission(info.activityInfo.packageName,pendingCameraPhoto,flags);}catch(Exception ignored){}}}
+  try{startActivityForResult(camera,TAKE_PROFILE_PHOTO);}catch(Exception e){removePendingCameraPhoto();profilePhotoFailed();}
+ }
+ private void profilePhotoFailed(){if(web!=null)web.evaluateJavascript("window.profilePhotoError && window.profilePhotoError()",null);}
+ private void removePendingCameraPhoto(){if(pendingCameraPhoto!=null){try{getContentResolver().delete(pendingCameraPhoto,null,null);}catch(Exception ignored){}pendingCameraPhoto=null;}}
+ private void importProfilePhoto(Uri uri){
+  try{
+   BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+   try(InputStream input=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(input,null,bounds);}
+   if(bounds.outWidth<=0||bounds.outHeight<=0){profilePhotoFailed();return;}
+   int sample=1;while(Math.max(bounds.outWidth/sample,bounds.outHeight/sample)>1024)sample*=2;
+   BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=sample;
+   Bitmap bitmap;try(InputStream input=getContentResolver().openInputStream(uri)){bitmap=BitmapFactory.decodeStream(input,null,options);}
+   if(bitmap==null){profilePhotoFailed();return;}
+   sendProfilePhoto(bitmap);
+   if(uri.equals(pendingCameraPhoto)&&Build.VERSION.SDK_INT>=29){ContentValues values=new ContentValues();values.put(MediaStore.Images.Media.IS_PENDING,0);getContentResolver().update(uri,values,null,null);}
+  }catch(Exception e){profilePhotoFailed();if(uri.equals(pendingCameraPhoto))removePendingCameraPhoto();}
+  finally{if(uri.equals(pendingCameraPhoto))pendingCameraPhoto=null;}
+ }
+ private void sendProfilePhoto(Bitmap original){
+  try{
+   int max=Math.max(original.getWidth(),original.getHeight());Bitmap bitmap=original;
+   if(max>512){float ratio=512f/max;bitmap=Bitmap.createScaledBitmap(original,Math.max(1,Math.round(original.getWidth()*ratio)),Math.max(1,Math.round(original.getHeight()*ratio)),true);}
+   ByteArrayOutputStream bytes=new ByteArrayOutputStream();bitmap.compress(Bitmap.CompressFormat.JPEG,84,bytes);
+   if(bitmap!=original)bitmap.recycle();original.recycle();
+   String photo="data:image/jpeg;base64,"+android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP);
+   web.evaluateJavascript("window.receiveProfilePhoto && window.receiveProfilePhoto("+JSONObject.quote(photo)+")",null);
+  }catch(Exception e){try{original.recycle();}catch(Exception ignored){}profilePhotoFailed();}
+ }
+ @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+  super.onActivityResult(requestCode,resultCode,data);
+  if(requestCode==PICK_PROFILE_PHOTO){if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null)importProfilePhoto(data.getData());return;}
+  if(requestCode==TAKE_PROFILE_PHOTO){
+   if(resultCode==RESULT_OK){if(pendingCameraPhoto!=null)importProfilePhoto(pendingCameraPhoto);else if(data!=null&&data.getExtras()!=null&&data.getExtras().get("data") instanceof Bitmap)sendProfilePhoto((Bitmap)data.getExtras().get("data"));else profilePhotoFailed();}
+   else removePendingCameraPhoto();
+  }
+ }
+ @Override public void onCreate(Bundle state) { super.onCreate(state); MorningNews.schedule(this); org.json.JSONArray publishers=sourceCatalog();for(int i=0;i<publishers.length();i++){JSONObject publisher=publishers.optJSONObject(i);if(publisher!=null)articleImages.addPublisher(publisher.optString("domain"));}articleImages.addPublisher("bbc.co.uk"); web=new WebView(this); web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true); web.getSettings().setAllowFileAccess(true); web.getSettings().setAllowFileAccessFromFileURLs(false); web.getSettings().setAllowUniversalAccessFromFileURLs(false); web.addJavascriptInterface(new Bridge(),"AndroidShare"); web.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request){ return true; } @Override public void onPageFinished(WebView view, String url){ view.postDelayed(() -> dismissSplash(), 350); }}); root=new FrameLayout(this);root.addView(web,new FrameLayout.LayoutParams(-1,-1));splashView=createSplashView();root.addView(splashView,new FrameLayout.LayoutParams(-1,-1));applyThemeChrome();setContentView(root);applyInsets(root); web.loadUrl("file:///android_asset/index.html"); }
+ private boolean isSystemDarkMode(){return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;}
+ private String savedThemeMode(){return getSharedPreferences("arinjoo_prefs",MODE_PRIVATE).getString("theme","system");}
+ private boolean isEffectiveDark(){String mode=savedThemeMode();return "dark".equals(mode)||(!"light".equals(mode)&&isSystemDarkMode());}
+ private void applyThemeChrome(){
+  boolean dark=isEffectiveDark();
+  int bg=dark?Color.BLACK:Color.WHITE;
+  if(root!=null)root.setBackgroundColor(bg);
+  if(web!=null)web.setBackgroundColor(bg);
+  getWindow().setStatusBarColor(bg);
+  getWindow().setNavigationBarColor(bg);
+  if(Build.VERSION.SDK_INT>=30){
+   WindowInsetsController controller=getWindow().getInsetsController();
+   if(controller!=null){int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;controller.setSystemBarsAppearance(dark?0:mask,mask);}
+  }else{
+   View decor=getWindow().getDecorView();
+   int flags=decor.getSystemUiVisibility();
+   int lightFlags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
+   decor.setSystemUiVisibility(dark?(flags&~lightFlags):(flags|lightFlags));
+  }
+ }
+ private View createSplashView(){
+  boolean dark=isEffectiveDark();
+  int bg=dark?Color.BLACK:Color.WHITE;
+  int fg=dark?Color.WHITE:Color.parseColor("#18222B");
+  LinearLayout overlay=new LinearLayout(this);overlay.setOrientation(LinearLayout.HORIZONTAL);overlay.setGravity(Gravity.CENTER);overlay.setBackgroundColor(bg);overlay.setClickable(true);
+  float d=getResources().getDisplayMetrics().density;
+  ImageView logo=new ImageView(this);
+  try(InputStream in=getAssets().open("assets/home-logo.png")){Bitmap bmp=BitmapFactory.decodeStream(in);if(bmp!=null)logo.setImageBitmap(bmp);else logo.setImageResource(R.drawable.megaphone);}catch(Exception e){logo.setImageResource(R.drawable.megaphone);}
+  int logoSize=Math.round(48*d);
+  LinearLayout.LayoutParams logoLp=new LinearLayout.LayoutParams(logoSize,logoSize);
+  logoLp.setMarginEnd(Math.round(11*d));
+  overlay.addView(logo,logoLp);
+  TextView wordmark=new TextView(this);wordmark.setText("arinjoo");wordmark.setTextColor(fg);wordmark.setTextSize(34f);wordmark.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));wordmark.setLetterSpacing(-0.04f);
+  overlay.addView(wordmark);
+  return overlay;
+ }
+ private void dismissSplash(){
+  if(splashDismissed||splashView==null)return;
+  splashDismissed=true;
+  splashView.animate().alpha(0f).setDuration(180).withEndAction(()->{if(root!=null&&splashView!=null){root.removeView(splashView);splashView=null;}}).start();
+ }
+ @Override public void onConfigurationChanged(Configuration newConfig){super.onConfigurationChanged(newConfig);applyThemeChrome();if(web!=null)web.evaluateJavascript("window.onSystemThemeChanged && window.onSystemThemeChanged()",null);}
+ @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){super.onRequestPermissionsResult(code,permissions,results);if(code==600){MorningNews.setEnabled(this,results.length>0 && results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);web.evaluateJavascript("window.dispatchEvent(new Event('morningNewsPermissionChanged'))",null);}}
  static void applyInsets(android.view.View view) { if (Build.VERSION.SDK_INT >= 35) { view.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime()); v.setPadding(bars.left,bars.top,bars.right,bars.bottom); return insets; }); view.requestApplyInsets(); } }
  @Override public void onDestroy(){articleImages.close();web.destroy();super.onDestroy();}
  @Override public void onBackPressed() { web.evaluateJavascript("window.handleBack ? window.handleBack() : false", result -> {if("false".equals(result))finish();}); }
