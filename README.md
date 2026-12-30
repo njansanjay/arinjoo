@@ -9,7 +9,3 @@ Android battery saving and network availability may delay delivery. If no fresh 
 Build with JDK 17 or newer, Android SDK 36 and Gradle 8.11.1: run `gradle assembleDebug` inside `android/`. The beta APK uses the debug signing key used by the previous beta. Keep signing keys outside the repository; existing installations require the same certificate to upgrade.
 
 Run `android/tests/run-schedule-tests.sh` with a JDK on PATH to verify the daily reminder scheduler. It exercises the actual scheduler before and at both reminder times, overnight rollover, and three phone timezones including a daylight saving transition. Kerala digests are tracked in issue #6.
-
-## License
-
-The project's original source code is licensed under the [GNU General Public License, version 3 only](LICENSE). Copyright © 2026 njansanjay. Third-party content and dependencies retain their respective licenses.
