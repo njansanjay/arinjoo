@@ -1,2 +1,2 @@
-10 minute arinjoo il scroll pinne 2 hour insta il scroll
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/njansanjay/arinjoo?utm_source=readme&utm_medium=badge)
 
