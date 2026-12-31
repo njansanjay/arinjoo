@@ -1,2 +1,1 @@
-[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/njansanjay/arinjoo?utm_source=readme&utm_medium=badge)
-
+[![Architecture diagram of njansanjay/arinjoo](https://gitdiagram.com/njansanjay/arinjoo/diagram.png)](https://gitdiagram.com/njansanjay/arinjoo?utm_source=readme&utm_medium=picture)
